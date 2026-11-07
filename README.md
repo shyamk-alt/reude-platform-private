@@ -49,7 +49,25 @@ Import the repository into Vercel as a static project (framework preset: Other, 
 | `app.js` | Bundled and minified application code |
 | `style.css` | Styles |
 | `seed.json` | DynoX 20 baseline data (packed) |
+| `api/redu.js` | Server function behind REDU AI (holds the API key) |
 | `vercel.json` | Rewrite rule for Vercel |
+
+## REDU AI assistant
+
+The round **REDU AI** button (bottom right) opens an assistant that knows the whole platform. It can introduce the platform, track any order by ID (or the latest one), list what needs attention, overdue or blocked tasks, workload, late shipments, low stock, reimbursement claims and costs, and explain how to do each step.
+
+- **Works with no key:** it answers straight from the platform data and shows a "Local" badge.
+- **Full AI mode:** add one environment variable in Vercel (Project → Settings → Environment Variables), then redeploy. The badge changes to "AI on".
+  - `ANTHROPIC_API_KEY` for Claude (default model `claude-haiku-5-5`), or
+  - `GROQ_API_KEY` for Groq (default model `llama-3.3-70b-versatile`).
+  - Optional `REDU_MODEL` overrides the model name.
+- The key stays on the server in `api/redu.js`. The browser only sends the question and a compact summary of the platform data.
+
+## Live tracking
+
+**Live tracking** shows each order through the 7 stages: what the platform does at the stage, who owns it, and the gate to the next stage. It refreshes every few seconds. When an order is delivered it is marked **SOLD**, with a link to where the product was available (set the link per product in Catalogue → Products).
+
+Data is stored in each browser, so tracking is live for the browser or device that holds the orders. A shared database is needed for one tracking page to be visible to other people.
 
 ## Data and storage
 

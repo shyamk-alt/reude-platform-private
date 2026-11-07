@@ -15,19 +15,30 @@ Rules:
 
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
 
-// Google Gemini (Generative Language API). Tries the configured model, then fallbacks.
+// Google Gemini (Generative Language API). Fast settings: thinking off, hard time limit, at most two models.
 async function gemini(key, system, msgs, maxTokens) {
-  const models = [process.env.REDU_MODEL, 'gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash'].filter(Boolean);
+  const models = [process.env.REDU_MODEL, 'gemini-3.8-flash', 'gemini-flash-latest'].filter(Boolean).slice(0, 2);
+  const t0 = Date.now();
   let last = 'Model error';
   for (const model of models) {
-    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
-      method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: msgs.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })), generationConfig: { maxOutputTokens: Math.max(maxTokens, 1500), temperature: 0.3 } }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (r.ok) { const text = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(p => p.text || '').join(''); if (text) return { text, model }; last = 'Empty reply from ' + model; continue; }
-    last = clip(j && j.error && j.error.message, 200) || ('Model error ' + r.status);
-    if (r.status === 400 || r.status === 401 || r.status === 403 || r.status === 429) break;
+    if (Date.now() - t0 > 12000) break;
+    for (const think of [true, false]) {
+      const gc = { maxOutputTokens: Math.max(maxTokens, 1200), temperature: 0.3 };
+      if (think) gc.thinkingConfig = { thinkingBudget: 0 };
+      let r;
+      try {
+        r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+          method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, signal: AbortSignal.timeout(14000),
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: msgs.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })), generationConfig: gc }),
+        });
+      } catch (e) { last = 'The model took too long'; break; }
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) { const text = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(p => p.text || '').join(''); if (text) return { text, model }; last = 'Empty reply from ' + model; break; }
+      last = clip(j && j.error && j.error.message, 200) || ('Model error ' + r.status);
+      if (r.status === 400 && think) continue;           // this model may not accept the thinking setting: retry without it
+      if (r.status === 401 || r.status === 403 || r.status === 429) throw new Error(last);
+      break;
+    }
   }
   throw new Error(last);
 }
@@ -55,11 +66,11 @@ module.exports = async (req, res) => {
     if (provider === 'gemini') {
       reply = (await gemini(mkey, system, msgs, 800)).text;
     } else if (akey) {
-      const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': akey, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: process.env.REDU_MODEL || 'claude-haiku-5-5', max_tokens: 700, system, messages: msgs }) });
+      const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': akey, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: process.env.REDU_MODEL || 'claude-haiku-5-5', max_tokens: 600, system, messages: msgs }) });
       const j = await r.json(); if (!r.ok) return res.status(502).json({ error: clip(j && j.error && j.error.message, 200) || 'Model error' });
       reply = (j.content || []).map(c => c.text || '').join('');
     } else {
-      const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + gkey }, body: JSON.stringify({ model: process.env.REDU_MODEL || 'llama-3.3-70b-versatile', max_tokens: 700, temperature: 0.2, messages: [{ role: 'system', content: system }, ...msgs] }) });
+      const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + gkey }, body: JSON.stringify({ model: process.env.REDU_MODEL || 'llama-3.3-70b-versatile', max_tokens: 600, temperature: 0.2, messages: [{ role: 'system', content: system }, ...msgs] }) });
       const j = await r.json(); if (!r.ok) return res.status(502).json({ error: clip(j && j.error && j.error.message, 200) || 'Model error' });
       reply = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
     }

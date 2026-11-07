@@ -17,15 +17,15 @@ const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
 
 // Google Gemini (Generative Language API). Tries the configured model, then fallbacks.
 async function gemini(key, system, msgs, maxTokens) {
-  const models = [process.env.REDU_MODEL, 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.0-flash'].filter(Boolean);
+  const models = [process.env.REDU_MODEL, 'gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash'].filter(Boolean);
   let last = 'Model error';
   for (const model of models) {
     const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: msgs.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })), generationConfig: { maxOutputTokens: maxTokens, temperature: 0.3 } }),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: msgs.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })), generationConfig: { maxOutputTokens: Math.max(maxTokens, 1500), temperature: 0.3 } }),
     });
     const j = await r.json().catch(() => ({}));
-    if (r.ok) { const text = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(p => p.text || '').join(''); if (text) return { text, model }; last = 'Empty reply'; continue; }
+    if (r.ok) { const text = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(p => p.text || '').join(''); if (text) return { text, model }; last = 'Empty reply from ' + model; continue; }
     last = clip(j && j.error && j.error.message, 200) || ('Model error ' + r.status);
     if (r.status === 400 || r.status === 401 || r.status === 403 || r.status === 429) break;
   }

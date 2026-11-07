@@ -58,6 +58,7 @@ The round **REDU AI** button (bottom right) opens an assistant that knows the wh
 
 - **Works with no key:** it answers straight from the platform data and shows a "Local" badge.
 - **Full AI mode:** add one environment variable in Vercel (Project → Settings → Environment Variables), then redeploy. The badge changes to "AI on".
+  - `GEMINI_API_KEY` for Google Gemini (default model `gemini-2.5-flash`),
   - `ANTHROPIC_API_KEY` for Claude (default model `claude-haiku-5-5`), or
   - `GROQ_API_KEY` for Groq (default model `llama-3.3-70b-versatile`).
   - Optional `REDU_MODEL` overrides the model name.

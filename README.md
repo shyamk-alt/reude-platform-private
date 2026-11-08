@@ -26,55 +26,30 @@ The DynoX 20 workbook (`DYNOX_20KG.xlsx`) is loaded as a read-only previous proj
 
 Admin, Procurement, Engineer, QC and Management. Use **Acting as** in the sidebar to switch user and see what each role can do.
 
-## Running it
+## Live features (no login)
 
-This is a static site with no build step and no server code.
+| Page | What it is |
+|---|---|
+| `/` | Internal app: orders, procurement, tasks, stores, costing. Data is shared on every device (Vercel Blob). |
+| `/track/ORD-0001` | Customer tracking: 7-stage progress bar with date and time, expected date, build progress, photos, live map, UPI payment, invoice, rating |
+| `/task/ORD-0001?w=Name` | Worker page: only that worker's tasks, Start and Mark Done with one photo |
+| `/driver/ORD-0001` | Driver page: shares live GPS every 20 seconds (OpenStreetMap) |
+| `/shop` | Public website: products, reviews, request a quote, track box |
+| `/invoice/ORD-0001` | Printable invoice (print to PDF) |
 
-```bash
-python3 -m http.server 8080
-# open http://localhost:8080
-```
+Roles are shown as Admin, Engineer, Worker or Customer. No personal names are stored or shown anywhere.
 
-It must be served over HTTP (not opened as a `file://` page) because it loads `seed.json`.
+## How it is built
+
+- `index.html`, `app.js`, `style.css`, `seed.json`: the static app (one bundle for the internal app and the public pages).
+- `api/state.js`: shared database (private Vercel Blob with ETag compare-and-swap, 3-way merge on the client).
+- `api/public.js`: sanitised views and actions for customers, workers and drivers.
+- `api/redu.js`: REDU AI. Groq `llama-3.3-70b-versatile`, streamed, `max_tokens` 500, temperature 0.7. Platform questions send live order data with the question.
+- `api/notify.js`, `api/_mail.js`: automatic customer email (Resend) when an order reaches a new stage.
+- `api/_stages.js`: generated from the shared stage logic so screens and emails always agree.
+
+Environment variables (Vercel): `GROQ_API_KEY`, `RESEND_API_KEY`, `BLOB_READ_WRITE_TOKEN` (set by the Blob store). Optional: `RESEND_FROM`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`.
 
 ## Deploying
 
-Import the repository into Vercel as a static project (framework preset: Other, no build command, output directory: root). `vercel.json` rewrites every path to `index.html`.
-
-## Files
-
-| File | Purpose |
-|---|---|
-| `index.html` | Application shell |
-| `app.js` | Bundled and minified application code |
-| `style.css` | Styles |
-| `seed.json` | DynoX 20 baseline data (packed) |
-| `api/redu.js` | Server function behind REDU AI (holds the API key) |
-| `vercel.json` | Rewrite rule for Vercel |
-
-## REDU AI assistant
-
-The round **REDU AI** button (bottom right) opens an assistant that knows the whole platform. It can introduce the platform, track any order by ID (or the latest one), list what needs attention, overdue or blocked tasks, workload, late shipments, low stock, reimbursement claims and costs, and explain how to do each step.
-
-- **Works with no key:** it answers straight from the platform data and shows a "Local" badge.
-- **Full AI mode:** add one environment variable in Vercel (Project → Settings → Environment Variables), then redeploy. The badge changes to "AI on".
-  - `GEMINI_API_KEY` for Google Gemini (default model `gemini-2.5-flash`),
-  - `ANTHROPIC_API_KEY` for Claude (default model `claude-haiku-5-5`), or
-  - `GROQ_API_KEY` for Groq (default model `llama-3.3-70b-versatile`).
-  - Optional `REDU_MODEL` overrides the model name.
-- The key stays on the server in `api/redu.js`. The browser only sends the question and a compact summary of the platform data.
-
-## Live tracking
-
-**Live tracking** shows each order through the 7 stages: what the platform does at the stage, who owns it, and the gate to the next stage. It refreshes every few seconds. When an order is delivered it is marked **SOLD**, with a link to where the product was available (set the link per product in Catalogue → Products).
-
-Data is stored in each browser, so tracking is live for the browser or device that holds the orders. A shared database is needed for one tracking page to be visible to other people.
-
-## Data and storage
-
-All changes are kept in the browser (localStorage, with attachments in IndexedDB), so each browser has its own copy. **Admin → Data & backup** exports and restores a JSON backup and resets to the DynoX baseline. Sharing one live dataset across a team needs a shared database, which is not part of this version.
-
-## Notes
-
-- `app.js` is a generated bundle. The readable ES-module source is not in this repository.
-- `seed.json` contains REUDE internal vendor and costing data. Keep this repository private.
+Pushing to `main` does not deploy by itself. Create a deployment from the Vercel project `reude-platform` for the new commit.

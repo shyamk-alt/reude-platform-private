@@ -1,0 +1,9 @@
+{
+  "name": "reude-platform",
+  "version": "2.0.0",
+  "private": true,
+  "description": "REUDE Order-to-Delivery platform (static app + Vercel functions + Vercel Blob)",
+  "dependencies": {
+    "@vercel/blob": "^2.6.1"
+  }
+}

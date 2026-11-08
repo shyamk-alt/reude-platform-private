@@ -1,1 +1,4 @@
-{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
+{
+  "functions": { "api/*.js": { "maxDuration": 30 } },
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}

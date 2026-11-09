@@ -58,3 +58,9 @@ Pushing to `main` does not deploy by itself. Create a deployment from the Vercel
 - Email (Resend): `RESEND_API_KEY` (set). Sender shows as "REUDE Technologies". Until a domain is verified in Resend, set `RESEND_FROM` once you own a domain; with the test sender, mail reaches only the Resend account owner.
 - Automatic WhatsApp (optional, WhatsApp Cloud API): `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` (and `WHATSAPP_TEMPLATE` for an approved one-variable template). Without them the green wa.me buttons still work.
 - Admin → Settings has ON/OFF switches and Send Test Email / Send Test WhatsApp buttons.
+
+## Supabase (accounts + relational tables)
+- Project: `reude-platform` (ref `azjletpmkpgditfpqmlj`). Browser settings come from `/api/config` (env `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`; see `.env.example`). Only the publishable key is used; never put a secret key in the app.
+- Tables: `profiles` (users + role), `products`, `orders`, `payments`, all with row level security. SQL is in `supabase/schema.sql`.
+- First account to sign up becomes Admin; later sign-ups are Customers. Public tracking by code: `rpc/track_order`.
+- Sign up / log in: open the app → Account. The rest of the platform stays open without login.

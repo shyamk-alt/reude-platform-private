@@ -34,9 +34,10 @@ module.exports = async (req, res) => {
     let etag;
     try { etag = await L.writeState(st, cur.etag); }
     catch (e) { if (e instanceof L.Conflict) { const f = await L.readState(); return L.send(res, 409, { conflict: true, etag: f.etag, state: f.state }); } throw e; }
-    const patch = {};
-    for (const o of st.orders) if (o.notifiedMilestone != null) patch[o.id] = { notifiedMilestone: o.notifiedMilestone, emailLog: o.emailLog || [] };
-    return L.send(res, 200, { etag, patch });
+    const patch = {}, wpatch = {};
+    for (const o of st.orders) if (o.notifiedMilestone != null) patch[o.id] = { notifiedMilestone: o.notifiedMilestone, notifiedDispatch: o.notifiedDispatch, notifiedPaid: o.notifiedPaid, emailLog: o.emailLog || [], waLog: o.waLog || [] };
+    for (const t of st.wtasks || []) if (t.notified != null) wpatch[t.id] = { notified: t.notified, notifyLog: t.notifyLog || [] };
+    return L.send(res, 200, { etag, patch, wpatch });
   } catch (e) {
     console.error('state', e && e.message);
     return L.send(res, e.status || 500, { error: e.status ? e.message : 'The shared database is not reachable right now.' });

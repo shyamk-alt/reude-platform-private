@@ -53,3 +53,8 @@ Environment variables (Vercel): `GROQ_API_KEY`, `RESEND_API_KEY`, `BLOB_READ_WRI
 ## Deploying
 
 Pushing to `main` does not deploy by itself. Create a deployment from the Vercel project `reude-platform` for the new commit.
+
+## Messages (WhatsApp + email)
+- Email (Resend): `RESEND_API_KEY` (set). Sender shows as "REUDE Technologies". Until a domain is verified in Resend, set `RESEND_FROM` once you own a domain; with the test sender, mail reaches only the Resend account owner.
+- Automatic WhatsApp (optional, WhatsApp Cloud API): `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` (and `WHATSAPP_TEMPLATE` for an approved one-variable template). Without them the green wa.me buttons still work.
+- Admin → Settings has ON/OFF switches and Send Test Email / Send Test WhatsApp buttons.

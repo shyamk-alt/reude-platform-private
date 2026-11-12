@@ -54,16 +54,16 @@ book never recorded reimbursement",paidOn:null});let i=e.products.map(l=>({...l,
 om ${e.source} as the previous-project baseline`}]}],audit:[e.audit0],reservations:[]}),c.counters={...e.counters,claim:o.length},c}function Zi(e){let t=JSON.stringify(e),s=["sh","yam"].join("");return new RegExp(s,"i").test(t)?JSON.parse(t.replace(new RegExp("u-"+s,"gi"),"u-admin").replace(new RegExp(
 s+" K\\.?","gi"),"Admin").replace(new RegExp(s,"gi"),"Admin")):e}function _e(e){e=Zi(ha(e));for(let t of["notifications","units","pos","movements","serials","receipts","documents","reservations","claims","audit","wtasks","enquiries"])e[t]||(e[t]=[]);return e.counters||(e.counters={}),e.stock||(e.stock=
 {}),e.settings=Object.assign({},zi,e.settings||{}),e}function gt(e){p=e}function Mr(){let e=null;try{e=JSON.parse(localStorage.getItem(Ys)||"null")}catch{gs=!0}try{localStorage.setItem(Ys+":probe","1"),localStorage.removeItem(Ys+":probe")}catch{gs=!0}return e&&e.version===1&&e.orders?e:null}async function bs(){
-return(await fetch("/seed.json",{cache:"no-cache"})).json()}async function Nr(){p=_e(await bs()),Yt(),zt.forEach(e=>e())}function vs(){if(!gs)try{localStorage.setItem(Ys,JSON.stringify(p))}catch{gs=!0}}function Yt(){vs(),Pr&&Pr()}function Ae(){Dr&&Dr(),Yt(),zt.forEach(e=>e())}function Ur(){return JSON.
+return(await fetch("/seed.json",{cache:"no-cache"})).json()}async function Nr(){p=_e(await bs()),Yt(),zt.forEach(e=>e())}function vs(){if(!gs&&Sn())try{localStorage.setItem(Ys,JSON.stringify(p))}catch{gs=!0}}function Yt(){vs(),Pr&&Pr()}function Ae(){Dr&&Dr(),Yt(),zt.forEach(e=>e())}function Ur(){return JSON.
 stringify(p)}function Br(e){let t=JSON.parse(e);if(!t||t.version!==1||!Array.isArray(t.orders)||!Array.isArray(t.tasks))throw new Error("This file is not a REUDE platform backup.");p=_e(t),Yt(),zt.forEach(s=>s())}function ce(e){return p.counters[e]=(p.counters[e]||0)+1,p.counters[e]}function P(e,t,s,n=""){
-p.audit.push({ts:Ls(),user:p.settings.currentUserId,entity:e,id:t,action:s,detail:n}),p.audit.length>4e3&&p.audit.splice(0,p.audit.length-4e3)}function de({rule:e=null,sev:t="info",to:s=["all"],title:n,body:a="",link:o="",key:i=null}){if(i&&p.notifications.some(l=>l.key===i))return null;let c={id:"N\
+p.audit.push({ts:Ls(),user:G().id,entity:e,id:t,action:s,detail:n}),p.audit.length>4e3&&p.audit.splice(0,p.audit.length-4e3)}function de({rule:e=null,sev:t="info",to:s=["all"],title:n,body:a="",link:o="",key:i=null}){if(i&&p.notifications.some(l=>l.key===i))return null;let c={id:"N\
 -"+se(ce("notif")),ts:Ls(),rule:e,sev:t,to:s,title:n,body:a,link:o,key:i,readBy:[]};return p.notifications.unshift(c),p.notifications.length>600&&(p.notifications.length=600),c}function fa(){return new Promise((e,t)=>{let s=indexedDB.open("reude-files",1);s.onupgradeneeded=()=>s.result.createObjectStore(
 "f"),s.onsuccess=()=>e(s.result),s.onerror=()=>t(s.error)})}async function jr(e){let t="F-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),s={id:t,name:e.name,size:e.size,type:e.type,ts:Ls(),stored:!1};try{let n=await fa();await new Promise((a,o)=>{let i=n.transaction("f","readwrite");
 i.objectStore("f").put(e,t),i.oncomplete=a,i.onerror=()=>o(i.error)}),s.stored=!0}catch{}return s}async function Qr(e){if(!e||!e.stored)return null;try{let t=await fa(),s=await new Promise((n,a)=>{let o=t.transaction("f").objectStore("f").get(e.id);o.onsuccess=()=>n(o.result),o.onerror=()=>a(o.error)});
 return s?URL.createObjectURL(s):null}catch{return null}}var p,Ys,gs,zt,Dr,Ar,qr,Rr,se,zi,Yi,Xi,fs,pd,Pr,Lr,D,ue=te(()=>{z();p=null,Ys="reude-platform-v1",gs=!1,zt=new Set,Dr=null,Ar=e=>{Dr=e},qr=e=>(zt.add(e),()=>zt.delete(e)),Rr=()=>!gs,se=(e,t=4)=>String(e).padStart(t,"0"),zi={approvalLimit:1e4,quoteThreshold:5e3,
 escalationDays:2,dispatchBuffer:2,slipDays:3,approvalDays:1,workdays:[1,2,3,4,5,6],asOf:null,currentUserId:"u-admin"},Yi={MECH:"Mechanical hardware",SEN:"Sensors",ELE:"DAQ board components",CON:"DAQ connectors",MISC:"Miscellaneous",PCB:"PCB fabrication",LOG:"Logistics",LAB:"Lab equipment"},Xi={"Mech\
 anical hardware":"Structure & enclosures",Sensors:"Sensor set","DAQ board components":"DAQ board","DAQ connectors":"DAQ board","PCB fabrication":"DAQ board",Miscellaneous:"Cable harness & consumables","Logistics & import duty":"Landed cost (freight & import duty)"},fs=e=>e.r.map(t=>{let s={};return e.
-c.forEach((n,a)=>{t[a]!=null&&(s[n]=t[a])}),s});pd=["sh","yam"].join("");Pr=null,Lr=e=>{Pr=e};D=()=>zt.forEach(e=>e())});function ct(e,t){let s=es(t||p.settings.currentUserId);return!!s&&(tl[e]||[]).includes(s.role)}function q(e,t){if(!ct(e))throw new Error(`The ${G().role} role cannot ${t||e}. Switch “Acting as” to a user who can.`)}function Xt(e){let t=0;for(;!ba(e)&&t++<8;)e=Le(e,1);return e}function Xs(e,t){for(e=
+c.forEach((n,a)=>{t[a]!=null&&(s[n]=t[a])}),s});pd=["sh","yam"].join("");Pr=null,Lr=e=>{Pr=e};D=()=>zt.forEach(e=>e())});function ct(e,t){let s=t?es(t):G();return!!s&&(tl[e]||[]).includes(s.role)}function q(e,t){if(!ct(e))throw new Error(`The ${G().role} role cannot ${t||e}. Switch “Acting as” to a user who can.`)}function Xt(e){let t=0;for(;!ba(e)&&t++<8;)e=Le(e,1);return e}function Xs(e,t){for(e=
 Xt(e);t>0;)e=Le(e,1),ba(e)&&t--;return e}function Vr(e,t,{ref:s="",orderId:n=null,location:a="Main stores",note:o="",value:i=null}={}){var l;let c=(l=p.stock)[e]||(l[e]={onHand:0,location:a});c.onHand=I(c.onHand+t),t>0&&a&&(c.location=a),p.movements.push({id:"M-"+se(ce("mov")),ts:$(),user:G().id,componentId:e,
 qty:t,location:c.location,ref:s,orderId:n,note:o,value:i}),p.movements.length>5e3&&p.movements.splice(0,p.movements.length-5e3)}function ts(e){return I(p.lines.filter(t=>t.componentId===e&&!t.cancelled&&_r.includes(t.status)).reduce((t,s)=>t+Math.max(0,s.qty-(s.accepted||0)),0))}function rl(e){return I(
 p.lines.filter(t=>t.componentId===e&&!t.cancelled&&t.source!=="import"&&["Approved","Ordered","Shipped"].includes(t.status)).reduce((t,s)=>t+Math.max(0,s.qty-(s.alloc||[]).reduce((n,a)=>n+a.qty,0)),0))}function It(e){let t=X(e.productId);if(!t)return[];let s=new Map;for(let o of p.lines)o.cancelled||
@@ -146,7 +146,7 @@ map(t=>[t.id,{user:t,open:0,overdue:0,blocked:0,days:0,done:0}]));for(let t of p
 s=0,n=p.users.filter(o=>["Engineer","QC","Procurement"].includes(o.role));for(let o of p.tasks.filter(i=>i.orderId===e&&!i.assigneeId&&i.status!=="Done")){let i=(o.ownerHints||[]).map(es).filter(Boolean),c=i.length?i:n;c.sort((u,f)=>(t.get(u.id)?.days||0)-(t.get(f.id)?.days||0));let l=c[0];if(!l)continue;
 o.assigneeId=l.id;let d=t.get(l.id);d.days+=o.dur||1,d.open++,s++,de({to:[`user:${l.id}`],title:`Task assigned: ${o.title.slice(0,60)}`,body:`${e} · due ${o.due||"TBD"}`,link:"#/tasks"})}let a=U(e);return a&&he(a,`${s} task owner(s) suggested by workload`),P("task",e,"auto-assign",`${s} tasks`),s}function sr(e,t){
 q("assignTasks","assign tasks");let s=ot(e);s||w("Task not found.");let n=s.assigneeId;s.assigneeId=t||null,t&&(s.legacyOwner=null,t!==n&&de({to:[`user:${t}`],title:`Task assigned: ${s.title.slice(0,60)}`,body:`${s.orderId} · due ${s.due||"TBD"}${s.held?" · waiting for kit":""}`,link:"#/tasks"})),
-P("task",e,"assign",`${_(n)} → ${t?_(t):"unassigned"}`)}function Ma(e,t){q("assignTasks","assign tasks"),e.forEach(s=>sr(s,t))}function Dt(e){return ct("assignTasks")||e.assigneeId&&e.assigneeId===p.settings.currentUserId}function rs(e,t,{reason:s="",force:n=!1}={}){let a=ot(e);if(a||w("Task not f\
+P("task",e,"assign",`${_(n)} → ${t?_(t):"unassigned"}`)}function Ma(e,t){q("assignTasks","assign tasks"),e.forEach(s=>sr(s,t))}function Dt(e){return ct("assignTasks")||e.assigneeId&&e.assigneeId===G().id}function rs(e,t,{reason:s="",force:n=!1}={}){let a=ot(e);if(a||w("Task not f\
 ound."),Dt(a)||w("Only the task owner or a supervisor can change this task."),it.includes(t)||w("Unknown status."),(t==="In progress"||t==="In review"||t==="Done")&&(a.held&&w("This task is waiting for the component kit (rule 10)."),!n&&t==="In progress")){let i=(a.preds||[]).map(ot).filter(c=>c&&c.
 status!=="Done");if(i.length){let c=new Error(`Predecessor not done: ${i.map(l=>l.title).join("; ")}`);throw c.needsForce=!0,c}}t==="Blocked"?(s.trim()||w("A blocked reason is required."),a.blocked={reason:s.trim(),since:$(),by:G().id}):a.blocked=null,t==="Done"?(a.doneAt=$(),a.start||(a.start=$())):
 a.doneAt=null,t==="In progress"&&!a.start&&(a.start=$());let o=a.status;a.status=t,a.escalatedOn=null,P("task",e,"status",`${o} → ${t}${s?": "+s:""}`),t==="Blocked"&&de({rule:9,sev:"med",to:["role:Admin","role:Management"],title:`Task blocked: ${a.title.slice(0,56)}`,body:s,link:"#/tasks"})}function rr(e,t){
@@ -213,7 +213,7 @@ eived",owner:"Sales / Admin",gate:"Order confirmed and linked to product BOM"},{
 mponents Tracked",owner:"Procurement / Stores",gate:"Full kit received, inspected and in stores"},{n:5,name:"Assembly",owner:"Mechanical / Electronics",gate:"Unit fully assembled; traveller signed"},{n:6,name:"Testing / QA",owner:"Electronics / QC",gate:"QC passed; calibration certificate issued"},{
 n:7,name:"Delivered",owner:"Dispatch / Admin",gate:"Customer sign-off; actual cost vs estimate closed"}],Zs=["Requested","Quoted","Approved","Ordered","Shipped","Received","Inspected","Stocked","Closed"],it=["Not started","In progress","Blocked","In review","Done"],Gr=["Admin","Procurement","Enginee\
 r","QC","Management"],Fr=["Mechanical hardware","Sensors","Logistics & import duty","DAQ board components","PCB fabrication","Miscellaneous","DAQ connectors"],Zt=["Mechanical","Wiring & harness","Procurement","DAQ PCB","Sensor validation","Firmware & software","Documentation"],_r=["Approved","Ordere\
-d","Shipped","Received"],Ct=["Requested","Quoted"],V=1e-9,$=()=>p.settings.asOf||Mn(),es=e=>p.users.find(t=>t.id===e),G=()=>es(p.settings.currentUserId)||p.users[0],_=e=>es(e)?.name||"—",Y=e=>p.components.find(t=>t.id===e),Be=e=>p.vendors.find(t=>t.id===e),X=e=>p.products.find(t=>t.id===e),U=e=>p.
+d","Shipped","Received"],Ct=["Requested","Quoted"],V=1e-9,$=()=>p.settings.asOf||Mn(),es=e=>p.users.find(t=>t.id===e),G=()=>rdxCurrentUser(),_=e=>es(e)?.name||"—",Y=e=>p.components.find(t=>t.id===e),Be=e=>p.vendors.find(t=>t.id===e),X=e=>p.products.find(t=>t.id===e),U=e=>p.
 orders.find(t=>t.id===e),J=e=>p.lines.find(t=>t.id===e),ot=e=>p.tasks.find(t=>t.id===e),el=e=>p.units.find(t=>t.serial===e),je=e=>p.tasks.filter(t=>t.orderId===e),lt=()=>p.orders.filter(e=>e.kind!=="historical"&&!e.cancelled),tl={createOrder:["Admin","Management"],manageProcurement:["Admin","Procure\
 ment","Management"],approve:["Admin","Procurement","Management"],approveAbove:["Management"],assignTasks:["Admin","Management","Procurement"],stores:["Admin","Procurement","Management"],assembly:["Admin","Engineer","QC","Management"],qc:["QC","Management"],dispatch:["Admin","Management"],masters:["A\
 dmin","Management","Procurement"],users:["Admin","Management"],accounts:["Admin","Management"],settings:["Admin","Management"],workerTasks:["Admin","Management","Engineer","QC","Procurement"]};w=e=>{throw new Error(e)},ba=e=>p.settings.workdays.includes(Rn(e));Xe=e=>p.stock[e]?.onHand||0,Hr=e=>I(p.reservations.
@@ -323,9 +323,9 @@ ur=te(()=>{z();ue();xe();Se();bl={"text-in-date":"Text was typed into a date cel
 "status-inferred":"Status was blank — inferred","procured-no-date":"“Procured” with no receipt date — confirm goods were received","shared-cost":"Cost sat in a merged cell shared with the row above","qty-fixed":"Quantity was typed in the wrong column and corrected"},ae={status:"",vendor:"",centre:"",
 q:"",needs:!1,hist:!1,tab:"requests"},Ge=new Set,on={Requested:"Select quote",Quoted:"Approve",Approved:"Raise PO",Ordered:"Ship / receive",Shipped:"Receive"},Cs=e=>U(e)?e:e===p.orders[0]?.id?"DynoX pilot":e||"—",qt=e=>Be(e)?.name||"—",At=e=>["Ordered","Shipped"].includes(e.status)&&e.expectedDate&&
 e.expectedDate<$();os={late:!1,over:!1};ut={tab:"claims",who:""}});function un(e,t){if(t!==e.status){if(t==="Blocked")return Qe("Block task","A blocked reason is required; blocked tasks are escalated to the supervisor after the configured number of days (rule 9).",b("Blocked reason",x("reason"),{req:!0}),"Block task",s=>C(()=>rs(e.id,"Blocked",{reason:s.reason}),"T\
-ask blocked"));try{rs(e.id,t),Ae()}catch(s){s.needsForce?xs("Predecessor not finished",s.message+". Start anyway?","Start anyway",()=>C(()=>rs(e.id,t,{force:!0}))):(T(s.message,"bad"),D())}}}function xl(){let e=R.q.toLowerCase();return p.tasks.filter(t=>(!R.project||(R.project==="ENG"?!t.orderId:t.orderId===
+ask blocked"));try{rs(e.id,t),Ae()}catch(s){s.needsForce?xs("Predecessor not finished",s.message+". Start anyway?","Start anyway",()=>C(()=>rs(e.id,t,{force:!0}))):(T(s.message,"bad"),D())}}}function xl(){let e=R.q.toLowerCase();return rdxTasks(p.tasks).filter(t=>(!R.project||(R.project==="ENG"?!t.orderId:t.orderId===
 R.project))&&(!R.who||(R.who==="none"?!t.assigneeId:t.assigneeId===R.who))&&(!R.wp||t.wp===R.wp)&&(!R.kind||t.kind===R.kind)&&(!R.status||t.status===R.status)&&(!R.hideDone||t.status!=="Done")&&(!e||`${t.title} ${t.wp} ${t.remarks||""}`.toLowerCase().includes(e))).sort((t,s)=>(t.orderId||"")<(s.orderId||
-"")?-1:(t.orderId||"")>(s.orderId||"")?1:(parseFloat(t.wbs)||0)-(parseFloat(s.wbs)||0)||String(t.wbs).localeCompare(String(s.wbs),void 0,{numeric:!0}))}function Eo(e){e.q.get("order")&&(R.project=e.q.get("order"),history.replaceState(null,"","#/tasks"));let t=xl(),s=p.tasks,n=s.filter(l=>!l.orderId||
+"")?-1:(t.orderId||"")>(s.orderId||"")?1:(parseFloat(t.wbs)||0)-(parseFloat(s.wbs)||0)||String(t.wbs).localeCompare(String(s.wbs),void 0,{numeric:!0}))}function Eo(e){e.q.get("order")&&(R.project=e.q.get("order"),history.replaceState(null,"","#/tasks"));let t=xl(),s=rdxTasks(p.tasks),n=s.filter(l=>!l.orderId||
 U(l.orderId)?.kind!=="historical"),a=r("div",null);a.append(r("div",{class:"grid g4 mb"},N({label:"Open tasks",value:s.filter(l=>l.status!=="Done").length,sub:`${n.filter(l=>l.status!=="Done").length} on live orders / engineering`}),N({label:"Without an owner",value:s.filter(l=>!l.assigneeId&&l.status!==
 "Done").length,cls:s.some(l=>!l.assigneeId&&l.status!=="Done")?"warn":"good",sub:"stage-3 gate needs every task owned"}),N({label:"Overdue",value:s.filter($e).length,cls:s.some($e)?"bad":"good"}),N({label:"Blocked",value:s.filter(l=>l.status==="Blocked").length,cls:s.some(l=>l.status==="Blocked")?"b\
 ad":""})));let o=l=>d=>{R[l]=d.target.type==="checkbox"?d.target.checked:d.target.value,D()},i=p.orders.map(l=>[l.id,l.kind==="historical"?"DynoX pilot (previous project)":`${l.id} — ${l.customer}`]),c=R.project&&U(R.project)&&U(R.project).kind!=="historical"?R.project:null;return a.append(r("div",
@@ -638,12 +638,142 @@ ckup restored","good")}catch(n){T(n.message,"bad")}}})),r("button",{class:"btn d
 et to baseline"))))),e}var kn,uc,$t,ni=te(()=>{z();ue();ue();xe();Se();gr();Pe();kn=e=>C(()=>Zr(e),"Saved");uc=[[1,"Order saved","Explode BOM, reserve stock, list shortages"],[2,"Shortage found","Draft purchase request with preferred vendor and last price"],[3,"Request above approval limit","Route t\
 o CTO"],[4,"All lines reserved or on approved PO","Generate tasks from template"],[5,"Goods received","Update stock, record inspection, fill waiting reservations"],[6,"Shipment late","Alert and recalculate delivery date"],[7,"Forecast later than committed","Mark order at risk"],[8,"Stock below minim\
 um","Daily reorder summary"],[9,"Task blocked or overdue","Escalate to supervisor"],[10,"Full kit available","Release held tasks, pick list"],[11,"QC fails","Open NCR, reopen assembly"],[12,"QC pass + checklist + GUID package","Enable dispatch"],[13,"Staff-paid purchase","Create reimbursement claim"],
-[14,"Delivered","Prompt cost close"]],$t={tab:"feed",alertTab:"feed"}});function ai(){return yn||(yn=fetch("/api/config").then(e=>e.json()).then(e=>(pc=e,e)).catch(()=>(yn=null,{configured:!1,offline:!0})))}async function Ut(e,{method:t="GET",body:s,token:n,headers:a={}}={}){let o=await ai();if(!o.configured)throw new Error("Supabase is not set up on this site yet.");let i={
+[14,"Delivered","Prompt cost close"]],$t={tab:"feed",alertTab:"feed"}});/* ===== REUDE: login-based roles + Files screen (added; all names prefixed rdx) =====
+   Role comes ONLY from the Supabase login. No login = Guest = Account / Log in page only.
+   Orders + Payments + Admin = Admin / Management (HR). Tasks = own only. Everything else = any signed-in user. */
+var rdxAU={prof:null},rdxGuestUser={id:"guest",name:"Guest",role:"Guest",title:"Not logged in"};
+function rdxIsAdmin(){return Sn()&&!!rdxAU.prof&&rdxAU.prof.role==="Admin"}
+function rdxCurrentUser(){
+  if(!Sn())return rdxGuestUser;
+  var role=rdxAU.prof&&rdxAU.prof.role;
+  if(role==="Admin")return es(p.settings.currentUserId)||es("u-admin")||p.users[0];
+  var u=oi().user||{};
+  return{id:"sb:"+(u.id||""),name:(rdxAU.prof&&rdxAU.prof.full_name)||u.email||"User",role:role==="Engineer"||role==="Worker"?role:"Customer",title:role||"Customer"}
+}
+function rdxCanSee(page){
+  var role=G().role;
+  if(role==="Guest")return page==="account";
+  if(role==="Admin"||role==="Management")return!0;
+  return page!=="orders"&&page!=="payments"&&page!=="admin"
+}
+function rdxTasks(list){
+  var role=G().role;
+  if(role==="Admin"||role==="Management")return list;
+  var me=G().id;
+  return list.filter(function(t){return t.assigneeId&&t.assigneeId===me})
+}
+async function rdxResolveLogin(){
+  rdxAU.prof=null;
+  if(!Sn())return;
+  try{if(await di())rdxAU.prof=await ui()}catch(err){if(err&&(err.status===401||err.status===403))$n(null)}
+}
+function rdxWipeBrowser(){
+  try{Object.keys(localStorage).filter(function(k){return k.indexOf("reude-")===0}).forEach(function(k){localStorage.removeItem(k)})}catch(err){}
+  try{sessionStorage.clear()}catch(err){}
+}
+async function rdxGuestBoot(){
+  /* Guest: only the public seed baseline is loaded; the shared workspace is never fetched, cached or synced. */
+  try{gt(_e(await bs()))}catch(err){be("#boot").textContent="Could not load the app: "+err.message;return}
+  qr(jt);
+  be("#menu").addEventListener("click",function(){be("#side").classList.toggle("open")});
+  window.addEventListener("hashchange",jt);
+  be("#boot").remove();be("#app").classList.remove("hide");
+  if(yr().page==="account")jt();else location.hash="#/account"
+}
+
+/* ---- Files: private Storage bucket "app-uploads" + table public.files (RLS: own files; Admin sees all) ---- */
+var rdxF={rows:null,names:{},busy:!1,up:!1,at:0,err:""},
+rdxMime={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",csv:"text/csv"};
+function rdxEnc(path){return path.split("/").map(encodeURIComponent).join("/")}
+function rdxSize(n){return n==null?"—":n<1048576?Math.max(1,Math.round(n/1024))+" KB":(n/1048576).toFixed(1)+" MB"}
+async function rdxFilesLoad(){
+  rdxF.busy=!0;
+  try{
+    var tok=await di();if(!tok)throw new Error("Please log in again.");
+    rdxF.rows=await Ut("/rest/v1/files?select=*&order=created_at.desc&limit=200",{token:tok})||[];
+    if(rdxIsAdmin()){
+      var people=await Ut("/rest/v1/profiles?select=id,email,full_name",{token:tok})||[];
+      rdxF.names={};people.forEach(function(u){rdxF.names[u.id]=u.full_name||u.email})
+    }
+    rdxF.err=""
+  }catch(err){rdxF.rows=rdxF.rows||[];rdxF.err=err.message}
+  rdxF.busy=!1;rdxF.at=Date.now();D()
+}
+async function rdxFilesUpload(file,order){
+  var ext=(file.name.split(".").pop()||"").toLowerCase(),mime=rdxMime[ext];
+  if(!mime)return T("This file type is not allowed. Use JPG, PNG, PDF, DOC, DOCX, XLSX or CSV.","bad");
+  if(!file.size)return T("This file is empty.","bad");
+  if(file.size>10485760)return T("This file is larger than 10 MB.","bad");
+  rdxF.up=!0;D();
+  var path=null,tok=null;
+  try{
+    var cfg=await ai();tok=await di();var me=oi()&&oi().user;
+    if(!tok||!me)throw new Error("Please log in again.");
+    path=me.id+"/"+Date.now()+"-"+file.name.replace(/[^A-Za-z0-9._()-]+/g,"_");
+    var res=await fetch(cfg.url+"/storage/v1/object/app-uploads/"+rdxEnc(path),{method:"POST",headers:{apikey:cfg.key,authorization:"Bearer "+tok,"content-type":mime,"x-upsert":"false"},body:file});
+    if(!res.ok){var info=null;try{info=await res.json()}catch(e2){}throw new Error(info&&(info.message||info.error)||"Upload failed ("+res.status+")")}
+    try{
+      await Ut("/rest/v1/files",{method:"POST",token:tok,headers:{prefer:"return=minimal"},body:{file_name:file.name,file_path:path,file_type:mime,file_size:file.size,related_type:order?"order":null,related_id:order||null}})
+    }catch(err){
+      try{await Ut("/storage/v1/object/app-uploads/"+rdxEnc(path),{method:"DELETE",token:tok})}catch(e3){}
+      throw err
+    }
+    T("File uploaded","good")
+  }catch(err){T(err.message,"bad")}
+  rdxF.up=!1;await rdxFilesLoad()
+}
+async function rdxFilesOpen(row){
+  try{
+    var tok=await di(),cfg=await ai();if(!tok)throw new Error("Please log in again.");
+    var out=await Ut("/storage/v1/object/sign/app-uploads/"+rdxEnc(row.file_path),{method:"POST",token:tok,body:{expiresIn:300}});
+    if(!out||!out.signedURL)throw new Error("Could not open this file.");
+    window.open(cfg.url+(out.signedURL.indexOf("/storage/v1")===0?"":"/storage/v1")+out.signedURL,"_blank","noopener")
+  }catch(err){T(err.message,"bad")}
+}
+async function rdxFilesDelete(row){
+  if(!confirm('Delete "'+row.file_name+'"?'))return;
+  try{
+    var tok=await di();if(!tok)throw new Error("Please log in again.");
+    try{await Ut("/storage/v1/object/app-uploads/"+rdxEnc(row.file_path),{method:"DELETE",token:tok})}catch(err){if(err.status!==404&&err.status!==400)throw err}
+    await Ut("/rest/v1/files?id=eq."+encodeURIComponent(row.id),{method:"DELETE",token:tok});
+    T("File deleted","good")
+  }catch(err){T(err.message,"bad")}
+  await rdxFilesLoad()
+}
+function rdxFilesPage(){
+  if(!rdxF.busy&&(rdxF.rows===null||Date.now()-rdxF.at>15e3))rdxFilesLoad();
+  var admin=rdxIsAdmin(),
+  orders=rdxCanSee("orders")?(p.orders||[]).map(function(o){return o.id}):[],
+  order=r("input",{type:"text",name:"order",placeholder:"e.g. ORD-1234 (optional)",autocomplete:"off",list:orders.length?"rdx-order-list":null}),
+  pick=r("input",{type:"file",name:"file",accept:".jpg,.jpeg,.png,.pdf,.doc,.docx,.xlsx,.csv",disabled:rdxF.up,onchange:function(ev){var f=ev.target.files&&ev.target.files[0];ev.target.value="";if(f)rdxFilesUpload(f,order.value.trim())}}),
+  cols=[
+    {label:"File",render:function(f){return r("a",{href:"#",onclick:function(ev){ev.preventDefault();rdxFilesOpen(f)}},f.file_name)}},
+    {label:"Order",render:function(f){return f.related_id||"—"}},
+    {label:"Type",render:function(f){return(f.file_name.split(".").pop()||"").toUpperCase()}},
+    {label:"Size",cls:"right",render:function(f){return rdxSize(f.file_size)}},
+    {label:"Uploaded",render:function(f){return new Date(f.created_at).toLocaleString()}}
+  ];
+  if(admin)cols.push({label:"By",render:function(f){return rdxF.names[f.uploaded_by]||"—"}});
+  cols.push({label:"",cls:"right",render:function(f){return r("button",{class:"btn sm",type:"button",onclick:function(){rdxFilesDelete(f)}},"Delete")}});
+  var wrap=r("div",{class:"col"});
+  wrap.append(
+    A("Upload a file",r("div",{class:"col"},
+      r("div",{class:"form-grid"},b("Order code",order,{hint:"Optional: link the file to an order."}),b("File",pick,{hint:"JPG, PNG, PDF, DOC, DOCX, XLSX or CSV · up to 10 MB"})),
+      rdxF.up?r("div",{class:"small muted"},"Uploading…"):null,
+      orders.length?r("datalist",{id:"rdx-order-list"},orders.map(function(id){return r("option",{value:id})})):null)),
+    A(admin?"All files":"My files",
+      rdxF.err?r("div",{class:"callout bad"},rdxF.err):B({rows:rdxF.rows||[],cols:cols,emptyText:"No files yet. Upload a PDF, image, Word or Excel file above."}),
+      {actions:r("button",{class:"btn sm",type:"button",onclick:rdxFilesLoad},"Refresh")}));
+  return wrap
+}
+/* ===== end REUDE additions ===== */
+
+function ai(){return yn||(yn=fetch("/api/config").then(e=>e.json()).then(e=>(pc=e,e)).catch(()=>(yn=null,{configured:!1,offline:!0})))}async function Ut(e,{method:t="GET",body:s,token:n,headers:a={}}={}){let o=await ai();if(!o.configured)throw new Error("Supabase is not set up on this site yet.");let i={
 apikey:o.key,"content-type":"application/json",...a};n&&(i.authorization="Bearer "+n);let c;try{c=await fetch(o.url+e,{method:t,headers:i,body:s?JSON.stringify(s):void 0})}catch{throw new Error("Cannot reach Supabase. Check your internet.")}let l=null;try{l=await c.json()}catch{}if(!c.ok){let d=new Error(
 mc(l,c.status));throw d.status=c.status,d.code=l&&(l.code||l.error_code),d}return l}function mc(e,t){let s=String(e&&(e.msg||e.message||e.error_description||e.error)||""),n=e&&(e.error_code||e.code);return/invalid login credentials/i.test(s)?"Wrong email or password.":/email not confirmed/i.test(s)?
 "Please confirm your email first (check your inbox), then log in.":/already registered|already exists/i.test(s)?"This email already has an account. Please log in.":/password/i.test(s)&&/(6|short|weak|least)/i.test(s)?"Password is too short or weak. Use at least 8 characters.":n==="over_email_send_ra\
 te_limit"||t===429?"Too many tries. Please wait a minute and try again.":s||"Something went wrong ("+t+")."}async function ii({email:e,password:t,fullName:s,phone:n}){let a=await Ut("/auth/v1/signup",{method:"POST",body:{email:e,password:t,data:{full_name:s||"",phone:n||""}}});return a&&a.access_token?
-(xn(a),{signedIn:!0}):{signedIn:!1,confirm:!0}}async function li({email:e,password:t}){return xn(await Ut("/auth/v1/token?grant_type=password",{method:"POST",body:{email:e,password:t}})),we}async function ci(){let e=we&&we.access_token;if($n(null),e)try{await Ut("/auth/v1/logout",{method:"POST",token:e})}catch{}}
+(xn(a),{signedIn:!0}):{signedIn:!1,confirm:!0}}async function li({email:e,password:t}){return xn(await Ut("/auth/v1/token?grant_type=password",{method:"POST",body:{email:e,password:t}})),we}async function ci(){let e=we&&we.access_token;try{p&&Tn&&JSON.stringify(p)!==Me&&await Promise.race([Pn(),new Promise(o=>setTimeout(o,4e3))])}catch{}if($n(null),e)try{await Ut("/auth/v1/logout",{method:"POST",token:e})}catch{}rdxWipeBrowser()}
 async function di(){if(!we)return null;if(we.expires_at-60>Date.now()/1e3)return we.access_token;try{return xn(await Ut("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:{refresh_token:we.refresh_token}})),we.access_token}catch{return $n(null),null}}async function ui(){let e=await di();if(!e)
 return null;let t=await Ut(`/rest/v1/profiles?id=eq.${encodeURIComponent(we.user.id)}&select=*`,{token:e});return t&&t[0]||null}async function pi(e){let t=await di();if(!t)throw new Error("Please log in again.");let s=await Ut(`/rest/v1/profiles?id=eq.${encodeURIComponent(we.user.id)}`,{method:"PATC\
 H",token:t,headers:{prefer:"return=representation"},body:e});return s&&s[0]}async function mi(){let e=await ai();if(!e.configured)return e.offline?"unreachable":"not-configured";try{return await Ut("/rest/v1/products?select=id&limit=1"),"ready"}catch(t){return t.status===404||t.code==="PGRST205"||t.
@@ -652,12 +782,12 @@ setItem(wn,JSON.stringify(e)):localStorage.removeItem(wn)}catch{}};xn=e=>$n({acc
 chip "+t[0],style:{whiteSpace:"normal"}},t[1]):r("span",{class:"chip"},"Checking the connection…"),r("div",{class:"small muted"},"Project: reude-platform · database tables: users (profiles), products, orders, payments.")))),Sn()){let l=oi().user||{},d=Z.prof,u=x("full_name",d&&d.full_name||""),f=x(
 "phone",d&&d.phone||"",{inputmode:"tel"});return e.append(A("You are signed in",r("div",{class:"col"},r("div",{class:"row",style:{gap:"8px",flexWrap:"wrap"}},r("b",null,l.email||""),d?r("span",{class:"chip "+(d.role==="Admin"?"green":"")},d.role):null),d?r("div",{class:"grid g2"},b("Full name",u),b(
 "Phone",f)):r("div",{class:"small muted"},Z.health==="ready"?Z.msg||"Loading your profile…":"Your profile will show here once the tables exist."),r("div",{class:"row",style:{gap:"8px"}},d?r("button",{class:"btn primary",onclick:async m=>{m.currentTarget.disabled=!0;try{Z.prof=await pi({full_name:u.
-value.trim(),phone:f.value.trim()}),T("Profile saved","good")}catch(g){T(g.message,"bad")}D()}},"Save profile"):null,r("button",{class:"btn",onclick:async()=>{await ci(),Z.prof=null,T("Signed out"),D()}},"Sign out"))))),e}let s=x("email","",{type:"email",autocomplete:"email",placeholder:"you@example\
+value.trim(),phone:f.value.trim()}),T("Profile saved","good")}catch(g){T(g.message,"bad")}D()}},"Save profile"):null,r("button",{class:"btn",onclick:async()=>{await ci(),location.hash="#/account",location.reload()}},"Sign out"))))),e}let s=x("email","",{type:"email",autocomplete:"email",placeholder:"you@example\
 .com"}),n=x("password","",{type:"password",autocomplete:Z.tab==="login"?"current-password":"new-password",placeholder:"At least 8 characters"}),a=x("full_name","",{autocomplete:"name"}),o=x("phone","",{inputmode:"tel",autocomplete:"tel"}),i=r("button",{class:"btn primary",type:"submit"},Z.tab==="log\
-in"?"Log in":"Create account"),c=r("form",{class:"col",onsubmit:async l=>{l.preventDefault(),i.disabled=!0,i.textContent="Please wait…";try{if(Z.tab==="login")await li({email:s.value.trim(),password:n.value}),T("Logged in","good"),Z.prof=null,Z.loaded=!1;else{if(n.value.length<8)throw new Error("P\
-assword needs at least 8 characters.");(await ii({email:s.value.trim(),password:n.value,fullName:a.value.trim(),phone:o.value.trim()})).signedIn?(T("Account created","good"),Z.loaded=!1):(T("Account created. Check your email and confirm it, then log in.","good"),Z.tab="login")}}catch(d){T(d.message,
+in"?"Log in":"Create account"),c=r("form",{class:"col",onsubmit:async l=>{l.preventDefault(),i.disabled=!0,i.textContent="Please wait…";try{if(Z.tab==="login")await li({email:s.value.trim(),password:n.value}),T("Logged in","good"),Z.prof=null,Z.loaded=!1,location.hash="#/",location.reload();else{if(n.value.length<8)throw new Error("P\
+assword needs at least 8 characters.");(await ii({email:s.value.trim(),password:n.value,fullName:a.value.trim(),phone:o.value.trim()})).signedIn?(T("Account created","good"),Z.loaded=!1,location.hash="#/",location.reload()):(T("Account created. Check your email and confirm it, then log in.","good"),Z.tab="login")}}catch(d){T(d.message,
 "bad"),i.disabled=!1,i.textContent=Z.tab==="login"?"Log in":"Create account";return}D()}},Z.tab==="signup"?[b("Full name",a),b("Phone (optional)",o)]:null,b("Email",s,{req:!0}),b("Password",n,{req:!0}),i,r("div",{class:"small muted"},Z.tab==="signup"?"The first account on a new project becomes Admin\
-. Everyone after is a Customer.":"Logging in is optional. Tracking, the website and REDU AI stay open for everyone."));return e.append(A("Account",r("div",{class:"col"},ye([["login","Log in"],["signup","Sign up"]],Z.tab,l=>{Z.tab=l,D()}),c))),e}var Z,fc,gi=te(()=>{z();Se();ue();hi();Z={tab:"login",health:null,
+. Everyone after is a Customer.":"Log in to open the platform. Public order-tracking links stay open for everyone."));return e.append(A("Account",r("div",{class:"col"},ye([["login","Log in"],["signup","Sign up"]],Z.tab,l=>{Z.tab=l,D()}),c))),e}var Z,fc,gi=te(()=>{z();Se();ue();hi();Z={tab:"login",health:null,
 prof:null,loaded:!1,busy:!1,msg:""},fc={ready:["green","Connected: Supabase is working and the tables are ready."],"no-tables":["amber","Connected to Supabase, but the tables are not created yet. Ask Claude to create them (or run supabase/schema.sql in the SQL Editor)."],"not-configured":["red","Sup\
 abase URL / key are not set on this site."],unreachable:["red","Cannot reach Supabase right now."]}});function vi(e){let t=vc(),s=e.a,n=s&&p.orders.find(f=>f.id===s&&f.kind!=="historical"),a=r("div",{class:"col"});if(s&&!n)return We("Order not found",`There is no order ${s} in this workspace.`,r("a",{class:"btn primary",href:"#/track"},"See all orders"));if(!n)return a.append(r("div",{class:"row wra\
 p"},r("p",{class:"muted grow",style:{margin:0}},"Pick an order to follow it through the 7 stages. The page refreshes by itself."),bi())),t.length?(a.append(r("div",{class:"grid g2"},t.map(f=>{let m=X(f.productId);return r("a",{class:"card kpi",href:"#/track/"+f.id},r("div",{class:"row"},r("b",{class:"\
@@ -690,16 +820,16 @@ Me=JSON.stringify(p),Ne("offline");return Tn=!0,us.state}function Si(){Tn=!0,set
 e)===JSON.stringify(t),Cn=e=>e&&typeof e=="object"&&!Array.isArray(e),vr=e=>e&&typeof e=="object"?e.id??e.serial??null:null;Dn=async(e,t={},s=12e3)=>{let n=new AbortController,a=setTimeout(()=>n.abort(),s);try{let o=await fetch(e,{cache:"no-store",...t,signal:n.signal}),i=null;try{i=await o.json()}catch{}
 return{r:o,d:i}}finally{clearTimeout(a)}},kr=e=>{ps=e;try{localStorage.setItem(wi,e||"")}catch{}}});var Ii={};qn(Ii,{boot:()=>Cc,forMe:()=>ds,go:()=>$c,render:()=>jt,route:()=>yr});function xc(){let e=p,t=G(),s=lt().map(c=>c.id),a=e.tasks.filter(c=>c.status!=="Done"&&(s.includes(c.orderId)||!c.orderId||e.orders.find(l=>l.id===c.orderId)?.kind!=="historical")).filter(c=>!c.assigneeId).length,o=e.lines.
 filter(c=>!c.cancelled&&c.source!=="import"&&["Requested","Quoted"].includes(c.status)).length,i=e.notifications.filter(c=>ds(c)&&!c.readBy.includes(t.id)).length;return{orders:s.filter(c=>!U(c).closed).length,tasks:a||null,procurement:o||null,inventory:He().length||null,alerts:i||null}}function ds(e){
-let t=G();return e.to.includes("all")||e.to.includes("role:"+t.role)||e.to.includes("user:"+t.id)||t.role==="Admin"}function Sc(){let e=yr(),t=xc();be("#nav").replaceChildren(...An.map(([n,a,o])=>{let i=t[n||"dash"];return r("a",{href:"#/"+n,class:e.page===n?"on":"","aria-current":e.page===n?"page":
-null,onclick:()=>be("#side").classList.remove("open")},r("span",{class:"ic"},o),a,i?r("span",{class:"badge"+(n==="orders"||n==="inventory"?" soft":"")},i):null)}))}function Ec(){let e=p;be("#actas").replaceChildren(...e.users.map(s=>r("option",{value:s.id,selected:s.id===e.settings.currentUserId},s.
-role==="Admin"?"Admin":`${s.role} · ${s.title||s.name}`))),be("#actrole").textContent=G().title||""}function jt(){if(!p)return;let e=yr(),t=An.find(l=>l[0]===e.page)||An[0],s=Ci===e.page?window.scrollY:0,n=document.activeElement,a=n?.dataset?.keep,o=n?.selectionStart;Sc(),Ec();let i=p.settings.asOf;
+let t=G();return e.to.includes("all")||e.to.includes("role:"+t.role)||e.to.includes("user:"+t.id)||t.role==="Admin"}function Sc(){let e=yr(),t=xc();be("#nav").replaceChildren(...An.filter(a=>rdxCanSee(a[0])).map(([n,a,o])=>{let i=t[n||"dash"];return r("a",{href:"#/"+n,class:e.page===n?"on":"","aria-current":e.page===n?"page":
+null,onclick:()=>be("#side").classList.remove("open")},r("span",{class:"ic"},o),a,i?r("span",{class:"badge"+(n==="orders"||n==="inventory"?" soft":"")},i):null)}))}function Ec(){let e=p;if(!rdxIsAdmin()){let g=G(),a=be("#actas");a.replaceChildren(r("option",{value:g.id,selected:!0},g.role==="Guest"?"Guest":g.role+" · "+g.name)),a.disabled=!0,be("#actrole").textContent=g.role==="Guest"?"Log in to continue":g.title||"";return}be("#actas").disabled=!1;be("#actas").replaceChildren(...e.users.map(s=>r("option",{value:s.id,selected:s.id===e.settings.currentUserId},s.
+role==="Admin"?"Admin":`${s.role} · ${s.title||s.name}`))),be("#actrole").textContent=G().title||""}function jt(){if(!p)return;let e=yr();if(!rdxCanSee(e.page)){location.hash=G().role==="Guest"?"#/account":"#/";return}let t=An.find(l=>l[0]===e.page)||An[0],s=Ci===e.page?window.scrollY:0,n=document.activeElement,a=n?.dataset?.keep,o=n?.selectionStart;Sc(),Ec();let i=p.settings.asOf;
 be("#topright").replaceChildren(i?E("Simulated date "+S(i),"amber"):r("span",{class:"small muted"},S($())),r("span",{class:"chip navy"},G().role));let c;try{c=t[3](e)}catch(l){console.error(l),c=r("div",{class:"callout bad"},"This page failed to render: "+l.message)}if(be("#view").replaceChildren(c),
 be("#title").textContent=t[1],be("#crumb").textContent="REUDE Technologies",document.title=`${t[1]} · REUDE Platform`,window.scrollTo(0,s),Ci=e.page,a){let l=document.querySelector(`[data-keep="${a}"]`);if(l){l.focus();try{l.setSelectionRange(o,o)}catch{}}}mo(),hs(p.settings.salesPhone||"","Hi REUD\
-E, I need help with the platform")}async function Cc(){try{await xi()}catch(e){be("#boot").textContent="Could not load the platform data: "+e.message;return}nr(),Yt(),Lr(()=>xt()),Si(),qr(jt),be("#actas").addEventListener("change",e=>{p.settings.currentUserId=e.target.value,Ae(),T(`Now using the app\
+E, I need help with the platform")}async function Cc(){await rdxResolveLogin();if(!Sn())return rdxGuestBoot();try{await xi()}catch(e){be("#boot").textContent="Could not load the platform data: "+e.message;return}nr(),Yt(),Lr(()=>xt()),Si(),qr(jt),be("#actas").addEventListener("change",e=>{p.settings.currentUserId=e.target.value,Ae(),T(`Now using the app\
  as ${G().role}`)}),be("#menu").addEventListener("click",()=>be("#side").classList.toggle("open")),window.addEventListener("hashchange",jt),Rr()||be("#memwarn").classList.remove("hide"),be("#boot").remove(),be("#app").classList.remove("hide"),jt(),bn(),window.addEventListener("storage",e=>{if(e.key===
 "reude-platform-v1"&&e.newValue)try{gt(_e(JSON.parse(e.newValue))),jt()}catch{}}),setInterval(()=>{document.visibilityState==="visible"&&yr().page==="track"&&!document.querySelector(".overlay,.drawer-wrap")&&(nr(),jt())},1e4)}var An,Ci,yr,$c,gr=te(()=>{z();ue();xe();Se();_o();Ds();pn();ur();Vo();zo();
 Xo();ei();ni();gi();ki();vn();Ei();ft();An=[["","Dashboard","▦",Fo],["orders","Orders","📦",Po],["track","Live tracking","◎",vi],["tasks","Tasks","✔",Eo],["procurement","Procurement","🛒",$o],["shipments","Shipments","🚚",xo],["inventory","Inventory","🗄",Ho],["payments","Payments","₹",
-So],["catalog","Catalogue","☰",Jo],["costing","Costing","∑",Yo],["history","Previous projects","🕘",Zo],["alerts","Alerts & rules","🔔",si],["admin","Admin","⚙",ri],["account","Account","👤",fi]],Ci=null,yr=()=>{let[e,t]=location.hash.slice(1).split("?"),s=e.split("/").filter(Boolean);return{
+So],["catalog","Catalogue","☰",Jo],["costing","Costing","∑",Yo],["history","Previous projects","🕘",Zo],["alerts","Alerts & rules","🔔",si],["admin","Admin","⚙",ri],["files","Files","📎",rdxFilesPage],["account","Account","👤",fi]],Ci=null,yr=()=>{let[e,t]=location.hash.slice(1).split("?"),s=e.split("/").filter(Boolean);return{
 page:s[0]||"",a:s[1],b:s[2],q:new URLSearchParams(t||"")}},$c=e=>{location.hash===e?jt():location.hash=e}});z();Pe();Gs();z();var Ht=256;function Fs({lat:e,lng:t,zoom:s=16,height:n=260}){let a=r("div",{class:"osm-layer"}),o=r("i",{class:"osm-ring"}),i=r("div",{class:"osm-dot"},o,r("b")),c=r("div",{class:"osm",style:{height:n+"px"}},a,i,r("a",{class:"osm-attr",href:"https://www.openstreetmap.org/copyright",target:"_blan\
 k",rel:"noopener"},"© OpenStreetMap contributors"),r("a",{class:"osm-open",target:"_blank",rel:"noopener",href:"#"},"Open in OpenStreetMap")),l=c.querySelector(".osm-open"),d=2**s,u=new Map,f={lat:e,lng:t,acc:0},m=(y,v)=>({x:(v+180)/360*d,y:(1-Math.log(Math.tan(y*Math.PI/180)+1/Math.cos(y*Math.PI/180))/
 Math.PI)/2*d});function g(){let y=c.clientWidth||360,v=m(f.lat,f.lng),h=new Set,k=Math.floor(v.x-y/2/Ht),L=Math.floor(v.x+y/2/Ht),K=Math.floor(v.y-n/2/Ht),F=Math.floor(v.y+n/2/Ht);for(let Te=K;Te<=F;Te++)for(let Ee=k;Ee<=L;Ee++){if(Te<0||Te>=d)continue;let mt=(Ee%d+d)%d,wr=`${mt}/${Te}`;h.add(wr+"@"+

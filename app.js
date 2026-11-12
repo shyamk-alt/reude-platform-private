@@ -671,14 +671,20 @@ function rdxWipeBrowser(){
   try{Object.keys(localStorage).filter(function(k){return k.indexOf("reude-")===0}).forEach(function(k){localStorage.removeItem(k)})}catch(err){}
   try{sessionStorage.clear()}catch(err){}
 }
+var rdxPublicFacts="The person is NOT logged in (Guest). You cannot see any REUDE orders, payments, tasks, stock, costing or customer data. For general questions about REUDE Technologies (drone test equipment: the DynoX thrust stand with the ROTRIX software), thrust stands, motors, propellers and drones, answer normally. For anything about a specific order, payment, task, stock level or cost, say you cannot see it while they are not logged in and ask them to log in on the Account page, or to open the public order-tracking link they were sent.";
 async function rdxGuestBoot(){
-  /* Guest: only the public seed baseline is loaded; the shared workspace is never fetched, cached or synced. */
+  /* Guest: only the public seed baseline is loaded; the shared workspace is never fetched, cached or synced.
+     Anything an earlier login left behind (workspace cache, REDU chat) is removed first. */
+  rdxWipeBrowser();
   try{gt(_e(await bs()))}catch(err){be("#boot").textContent="Could not load the app: "+err.message;return}
   qr(jt);
   be("#menu").addEventListener("click",function(){be("#side").classList.toggle("open")});
   window.addEventListener("hashchange",jt);
   be("#boot").remove();be("#app").classList.remove("hide");
-  if(yr().page==="account")jt();else location.hash="#/account"
+  if(yr().page==="account")jt();else location.hash="#/account";
+  /* REDU AI stays open to Guests. Rt is set, so the local rule engine (which reads platform data) is skipped and
+     the ONLY context sent to /api/redu is the fixed public text above. */
+  try{jo(function(){return rdxPublicFacts})}catch(err){}
 }
 
 /* ---- Files: private Storage bucket "app-uploads" + table public.files (RLS: own files; Admin sees all) ---- */

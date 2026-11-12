@@ -1,4 +1,4 @@
--- REUDE platform · Supabase schema: users (profiles), products, orders, payments
+-- REUDE platform · Supabase schema: users (profiles), products, orders, payments, files (uploads)
 -- Safe to run more than once. Run in Supabase → SQL Editor, or let Claude apply it through the Supabase connector.
 
 create extension if not exists pgcrypto;
@@ -144,6 +144,60 @@ revoke execute on function public.is_admin() from public, anon;
 revoke execute on function public.is_staff() from public, anon;
 grant execute on function public.is_admin() to authenticated;
 grant execute on function public.is_staff() to authenticated;
+
+-- ───────────── files: uploads (private Storage bucket "app-uploads" + public.files) ─────────────
+-- Who can do what:  Guest (not logged in) = nothing.  Signed-in user = only their own files.
+-- Admin (HR = Admin, e.g. cto_ira@reude.tech) = every file.  Path rule: {user_id}/{timestamp}-{filename}.
+-- Types: jpg, png, pdf, doc, docx, xlsx, csv - max 10 MB (enforced by the bucket and by the table).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('app-uploads', 'app-uploads', false, 10485760, array[
+  'image/jpeg', 'image/png', 'application/pdf', 'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/csv', 'application/vnd.ms-excel'])
+on conflict (id) do update
+  set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+create table if not exists public.files (
+  id            uuid primary key default gen_random_uuid(),
+  file_name     text not null,
+  file_url      text,
+  file_path     text not null unique,                       -- {user_id}/{timestamp}-{filename} inside app-uploads
+  file_type     text,
+  file_size     bigint check (file_size is null or (file_size >= 0 and file_size <= 10485760)),
+  uploaded_by   uuid default auth.uid() references public.profiles(id) on delete set null,
+  related_type  text check (related_type is null or related_type in ('order','task','procurement','general')),
+  related_id    text,                                       -- e.g. the order code
+  created_at    timestamptz not null default now()
+);
+create index if not exists files_uploaded_by_idx on public.files(uploaded_by);
+create index if not exists files_related_idx on public.files(related_type, related_id);
+
+alter table public.files enable row level security;
+
+drop policy if exists files_select_own_or_admin on public.files;
+create policy files_select_own_or_admin on public.files for select to authenticated
+  using (uploaded_by = (select auth.uid()) or public.is_admin());
+drop policy if exists files_insert_own on public.files;
+create policy files_insert_own on public.files for insert to authenticated
+  with check (uploaded_by = (select auth.uid()) and file_path like (select auth.uid())::text || '/%');
+drop policy if exists files_delete_own_or_admin on public.files;
+create policy files_delete_own_or_admin on public.files for delete to authenticated
+  using (uploaded_by = (select auth.uid()) or public.is_admin());
+
+revoke all on public.files from anon;
+grant select, insert, delete on public.files to authenticated;
+
+-- the same rules on the bucket itself (the files inside app-uploads)
+drop policy if exists app_uploads_select_own_or_admin on storage.objects;
+create policy app_uploads_select_own_or_admin on storage.objects for select to authenticated
+  using (bucket_id = 'app-uploads' and ((storage.foldername(name))[1] = (select auth.uid())::text or public.is_admin()));
+drop policy if exists app_uploads_insert_own on storage.objects;
+create policy app_uploads_insert_own on storage.objects for insert to authenticated
+  with check (bucket_id = 'app-uploads' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists app_uploads_delete_own_or_admin on storage.objects;
+create policy app_uploads_delete_own_or_admin on storage.objects for delete to authenticated
+  using (bucket_id = 'app-uploads' and ((storage.foldername(name))[1] = (select auth.uid())::text or public.is_admin()));
 
 -- starter product
 insert into public.products (id, name, revision, description, unit_price)

@@ -304,6 +304,9 @@ pre.code{background:#0f1c2d;color:#d6e3f2;border-radius:8px;padding:12px;overflo
 .redu-panel>header .clr{background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff}.redu-panel>header .clr:hover{background:rgba(255,255,255,.12)}
 .redu-panel>footer .mic{min-width:44px;padding:0 10px}.redu-panel>footer .mic.on{background:var(--red);color:#fff;border-color:var(--red)}
 .upl-bar{position:relative;height:18px;border-radius:9px;background:var(--line2);overflow:hidden;max-width:360px}.upl-bar[hidden]{display:none}.upl-bar>i{display:block;height:100%;background:var(--blue);transition:width .15s}.upl-bar>span{position:absolute;inset:0;text-align:center;font-size:11px;font-weight:700;line-height:18px}
+/* REDU AI speaking: the R logo glows while it talks (no layout change) */
+.redu-panel.speaking>header .logo{animation:reduTalk 1s ease-in-out infinite}
+@keyframes reduTalk{0%,100%{box-shadow:0 0 0 0 rgba(240,138,58,.55)}50%{box-shadow:0 0 0 8px rgba(240,138,58,0)}}
 /* ===== public pages (no login) ===== */
 body.pub{background:#f1f4f8;font-size:15px}
 #pubroot{min-height:100vh;display:block!important;height:auto!important;place-items:initial!important}

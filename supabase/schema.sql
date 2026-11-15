@@ -225,3 +225,41 @@ grant execute on function public.accept_order(text) to authenticated;
 -- least privilege on the tables (RLS above does the row filtering)
 revoke all on public.orders, public.payments, public.files from anon;
 revoke truncate, references, trigger on public.orders, public.payments, public.files, public.products, public.profiles from anon, authenticated;
+
+-- =====================================================================================
+-- OPEN MODE (owner's decision, supersedes the login-only rules above): the app has NO login page.
+-- The browser talks to Supabase with the public key (role anon), so these tables and the app-uploads bucket are open to everyone with the link.
+-- Orders and payments: read, create, edit (no delete). Files and storage objects: read, upload, delete. Profiles stay private.
+-- =====================================================================================
+grant select, insert, update on public.orders, public.payments to anon;
+grant select, insert, delete on public.files to anon;
+grant select, insert on public.products to anon;
+alter policy orders_read on public.orders to anon, authenticated using (true);
+alter policy orders_insert on public.orders to anon, authenticated with check (true);
+alter policy orders_write on public.orders to anon, authenticated using (true) with check (true);
+alter policy payments_read on public.payments to anon, authenticated using (true);
+alter policy payments_insert on public.payments to anon, authenticated with check (true);
+alter policy payments_update on public.payments to anon, authenticated using (true) with check (true);
+alter policy files_select_own_or_admin on public.files to anon, authenticated using (true);
+alter policy files_insert_own on public.files to anon, authenticated with check (true);
+alter policy files_delete_own_or_admin on public.files to anon, authenticated using (true);
+alter policy products_insert on public.products to anon, authenticated with check (true);
+alter policy app_uploads_insert_own on storage.objects to anon, authenticated with check (bucket_id = 'app-uploads');
+alter policy app_uploads_select_own_or_admin on storage.objects to anon, authenticated using (bucket_id = 'app-uploads');
+alter policy app_uploads_delete_own_or_admin on storage.objects to anon, authenticated using (bucket_id = 'app-uploads');
+
+create or replace function public.accept_order(p_code text, p_name text) returns public.orders
+language plpgsql security definer set search_path to 'public' as $$
+declare v_uid uuid := (select auth.uid()); v_name text; v_order public.orders;
+begin
+  select o.* into v_order from public.orders o where o.code = p_code for update;
+  if not found then raise exception 'Order not found'; end if;
+  if v_order.accepted_at is not null then raise exception 'Order already accepted by %', coalesce(v_order.accepted_by_name, 'another team member'); end if;
+  v_name := left(btrim(coalesce(p_name, '')), 80);
+  if v_name = '' and v_uid is not null then select coalesce(nullif(p.full_name, ''), split_part(p.email, '@', 1)) into v_name from public.profiles p where p.id = v_uid; end if;
+  if coalesce(v_name, '') = '' then raise exception 'Pick who you are first'; end if;
+  update public.orders o set accepted_by = v_uid, accepted_by_name = v_name, accepted_at = now() where o.id = v_order.id and o.accepted_at is null returning o.* into v_order;
+  return v_order;
+end $$;
+revoke execute on function public.accept_order(text, text) from public;
+grant execute on function public.accept_order(text, text) to anon, authenticated;

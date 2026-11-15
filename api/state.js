@@ -14,7 +14,6 @@ async function backup(cur) { // safety net: keep a copy of the data before a sav
 
 module.exports = async (req, res) => {
   try {
-    await L.requireUser(req);
     if (req.method === 'GET') {
       const etag = req.query && req.query.etag ? String(req.query.etag) : undefined;
       const cur = await L.readState({ ifNoneMatch: etag });

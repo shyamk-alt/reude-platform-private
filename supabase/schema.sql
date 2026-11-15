@@ -153,8 +153,8 @@ on conflict (id) do nothing;
 -- =====================================================================================
 -- TEAM RULES (kept in sync with the live project). Run after the sections above; safe to re-run.
 --  * Not logged in (anon): no access to orders, payments, files or storage.
---  * Any logged-in user: read ALL orders, accept an order once (accept_order), read shared files.
---  * Admin only: create / edit / delete orders, read + write payments, upload / delete files.
+--  * Any logged-in user: read ALL orders and payments, accept an order once (accept_order), read shared files.
+--  * Admin only: create / edit / delete orders, create / edit / delete payments, upload / delete files.
 -- =====================================================================================
 alter table public.orders add column if not exists accepted_by uuid references public.profiles(id) on delete set null;
 alter table public.orders add column if not exists accepted_by_name text;
@@ -182,7 +182,7 @@ drop policy if exists orders_read on public.orders;     create policy orders_rea
 drop policy if exists orders_insert on public.orders;   create policy orders_insert on public.orders for insert to authenticated with check (public.is_admin());
 drop policy if exists orders_write on public.orders;    create policy orders_write on public.orders for update to authenticated using (public.is_admin()) with check (public.is_admin());
 drop policy if exists orders_delete on public.orders;   create policy orders_delete on public.orders for delete to authenticated using (public.is_admin());
-drop policy if exists payments_read on public.payments;   create policy payments_read on public.payments for select to authenticated using (public.is_admin());
+drop policy if exists payments_read on public.payments;   create policy payments_read on public.payments for select to authenticated using (true);   -- everyone logged in can VIEW payments; only Admin can change them
 drop policy if exists payments_insert on public.payments; create policy payments_insert on public.payments for insert to authenticated with check (public.is_admin());
 drop policy if exists payments_update on public.payments; create policy payments_update on public.payments for update to authenticated using (public.is_admin()) with check (public.is_admin());
 drop policy if exists payments_delete on public.payments; create policy payments_delete on public.payments for delete to authenticated using (public.is_admin());

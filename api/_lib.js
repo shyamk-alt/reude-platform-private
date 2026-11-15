@@ -70,4 +70,17 @@ function pushNote(state, { title, body: b = '', sev = 'info', link = '', to = ['
   state.notifications.unshift({ id: 'N-' + pad(state.counters.notif), ts: new Date().toISOString(), rule: null, sev, to, title, body: b, link, key, readBy: [] });
   if (state.notifications.length > 600) state.notifications.length = 600;
 }
-module.exports = { readState, writeState, mutate, putBlob, getBlob, send, body, sameOrigin, ip, limited, clip, ID_RE, norm, pad, pushNote, Conflict, HttpError, sleep };
+// Only people logged in to Supabase may read or write the shared workspace. The browser sends its Supabase access token; we ask Supabase who it is (cached for a minute).
+const tokCache = new Map();
+async function requireUser(req) {
+  const m = /^Bearer\s+(\S+)$/i.exec(String((req.headers && req.headers.authorization) || '')); if (!m) throw new HttpError(401, 'Please log in.');
+  const t = m[1], hit = tokCache.get(t); if (hit && hit.exp > Date.now()) return hit.user;
+  const url = String(process.env.SUPABASE_URL || '').replace(/\/+$/, ''), key = String(process.env.SUPABASE_PUBLISHABLE_KEY || '');
+  if (!url || !key) throw new HttpError(503, 'Login is not set up on the server.');
+  let r; try { r = await fetch(url + '/auth/v1/user', { headers: { apikey: key, authorization: 'Bearer ' + t } }); } catch (e) { throw new HttpError(503, 'Could not check your login right now.'); }
+  if (!r.ok) throw new HttpError(401, 'Please log in again.');
+  const user = await r.json(); if (!user || !user.id) throw new HttpError(401, 'Please log in again.');
+  if (tokCache.size > 200) tokCache.clear(); tokCache.set(t, { user, exp: Date.now() + 60000 }); return user;
+}
+
+module.exports = { requireUser, readState, writeState, mutate, putBlob, getBlob, send, body, sameOrigin, ip, limited, clip, ID_RE, norm, pad, pushNote, Conflict, HttpError, sleep };

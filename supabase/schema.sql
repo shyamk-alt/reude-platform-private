@@ -113,12 +113,12 @@ drop policy if exists products_insert     on public.products; create policy prod
 drop policy if exists products_update     on public.products; create policy products_update     on public.products for update to authenticated using (public.is_staff()) with check (public.is_staff());
 drop policy if exists products_delete     on public.products; create policy products_delete     on public.products for delete to authenticated using (public.is_staff());
 
-drop policy if exists orders_read   on public.orders; create policy orders_read   on public.orders for select to authenticated using (customer_id = (select auth.uid()) or public.is_staff());
+drop policy if exists orders_read   on public.orders; create policy orders_read   on public.orders for select to authenticated using (public.is_admin());
 drop policy if exists orders_insert on public.orders; create policy orders_insert on public.orders for insert to authenticated with check (public.is_staff() or customer_id = (select auth.uid()));
 drop policy if exists orders_write  on public.orders; create policy orders_write  on public.orders for update to authenticated using (public.is_staff()) with check (public.is_staff());
 drop policy if exists orders_delete on public.orders; create policy orders_delete on public.orders for delete to authenticated using (public.is_admin());
 
-drop policy if exists payments_read   on public.payments; create policy payments_read   on public.payments for select to authenticated using (public.is_staff() or exists (select 1 from public.orders o where o.id = order_id and o.customer_id = (select auth.uid())));
+drop policy if exists payments_read   on public.payments; create policy payments_read   on public.payments for select to authenticated using (public.is_admin());
 drop policy if exists payments_insert on public.payments; create policy payments_insert on public.payments for insert to authenticated with check (public.is_staff());
 drop policy if exists payments_update on public.payments; create policy payments_update on public.payments for update to authenticated using (public.is_staff()) with check (public.is_staff());
 drop policy if exists payments_delete on public.payments; create policy payments_delete on public.payments for delete to authenticated using (public.is_staff());
@@ -149,3 +149,79 @@ grant execute on function public.is_staff() to authenticated;
 insert into public.products (id, name, revision, description, unit_price)
 values ('TBD-20KG-R1', 'DynoX 20 thrust stand', 'R1', 'Thrust and torque test stand for motors up to 20 kg thrust.', 0)
 on conflict (id) do nothing;
+
+-- =====================================================================================
+-- TEAM RULES (kept in sync with the live project). Run after the sections above; safe to re-run.
+--  * Not logged in (anon): no access to orders, payments, files or storage.
+--  * Any logged-in user: read ALL orders, accept an order once (accept_order), read shared files.
+--  * Admin only: create / edit / delete orders, read + write payments, upload / delete files.
+-- =====================================================================================
+alter table public.orders add column if not exists accepted_by uuid references public.profiles(id) on delete set null;
+alter table public.orders add column if not exists accepted_by_name text;
+alter table public.orders add column if not exists accepted_at timestamptz;
+alter table public.orders drop constraint if exists orders_stage_check;
+alter table public.orders add constraint orders_stage_check check (stage between 1 and 8);   -- stage is an integer 1..8 (never text)
+
+create table if not exists public.files (
+  id uuid primary key default gen_random_uuid(),
+  file_name text not null,
+  file_url text,
+  file_path text not null unique,                       -- {user_id}/{timestamp}-{filename} inside bucket app-uploads
+  file_type text,
+  file_size bigint check (file_size between 0 and 10485760),
+  uploaded_by uuid references public.profiles(id) on delete set null,
+  uploaded_by_name text,
+  shared boolean not null default true,                 -- "Shared with team"
+  related_type text check (related_type in ('order','task','procurement','general')),
+  related_id text,
+  created_at timestamptz not null default now()
+);
+alter table public.files enable row level security;
+
+drop policy if exists orders_read on public.orders;     create policy orders_read on public.orders for select to authenticated using (true);
+drop policy if exists orders_insert on public.orders;   create policy orders_insert on public.orders for insert to authenticated with check (public.is_admin());
+drop policy if exists orders_write on public.orders;    create policy orders_write on public.orders for update to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists orders_delete on public.orders;   create policy orders_delete on public.orders for delete to authenticated using (public.is_admin());
+drop policy if exists payments_read on public.payments;   create policy payments_read on public.payments for select to authenticated using (public.is_admin());
+drop policy if exists payments_insert on public.payments; create policy payments_insert on public.payments for insert to authenticated with check (public.is_admin());
+drop policy if exists payments_update on public.payments; create policy payments_update on public.payments for update to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists payments_delete on public.payments; create policy payments_delete on public.payments for delete to authenticated using (public.is_admin());
+
+drop policy if exists files_select_own_or_admin on public.files;
+create policy files_select_own_or_admin on public.files for select to authenticated using (shared or uploaded_by = (select auth.uid()) or public.is_admin());
+drop policy if exists files_insert_own on public.files;
+create policy files_insert_own on public.files for insert to authenticated with check (public.is_admin() and uploaded_by = (select auth.uid()) and file_path like (select auth.uid())::text || '/%');
+drop policy if exists files_delete_own_or_admin on public.files;
+create policy files_delete_own_or_admin on public.files for delete to authenticated using (public.is_admin());
+
+-- private bucket, 10 MB, jpg / png / pdf / doc / docx / xlsx / csv
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('app-uploads', 'app-uploads', false, 10485760, array['image/jpeg','image/png','application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','text/csv','application/vnd.ms-excel'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists app_uploads_insert_own on storage.objects;
+create policy app_uploads_insert_own on storage.objects for insert to authenticated with check (bucket_id = 'app-uploads' and public.is_admin() and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists app_uploads_select_own_or_admin on storage.objects;
+create policy app_uploads_select_own_or_admin on storage.objects for select to authenticated using (bucket_id = 'app-uploads' and (public.is_admin() or exists (select 1 from public.files f where f.file_path = objects.name)));
+drop policy if exists app_uploads_delete_own_or_admin on storage.objects;
+create policy app_uploads_delete_own_or_admin on storage.objects for delete to authenticated using (bucket_id = 'app-uploads' and public.is_admin());
+
+-- any signed-in person can accept an order once; the name and time are written by the database, not the browser
+create or replace function public.accept_order(p_code text) returns public.orders
+language plpgsql security definer set search_path to 'public' as $$
+declare v_uid uuid := (select auth.uid()); v_name text; v_order public.orders;
+begin
+  if v_uid is null then raise exception 'Not signed in'; end if;
+  select o.* into v_order from public.orders o where o.code = p_code for update;
+  if not found then raise exception 'Order not found'; end if;
+  if v_order.accepted_at is not null then raise exception 'Order already accepted by %', coalesce(v_order.accepted_by_name, 'another team member'); end if;
+  select coalesce(nullif(p.full_name, ''), split_part(p.email, '@', 1)) into v_name from public.profiles p where p.id = v_uid;
+  update public.orders o set accepted_by = v_uid, accepted_by_name = v_name, accepted_at = now() where o.id = v_order.id and o.accepted_at is null returning o.* into v_order;
+  return v_order;
+end $$;
+revoke execute on function public.accept_order(text) from public, anon;
+grant execute on function public.accept_order(text) to authenticated;
+
+-- least privilege on the tables (RLS above does the row filtering)
+revoke all on public.orders, public.payments, public.files from anon;
+revoke truncate, references, trigger on public.orders, public.payments, public.files, public.products, public.profiles from anon, authenticated;

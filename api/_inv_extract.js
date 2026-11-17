@@ -28,7 +28,8 @@ function geminiOrder(list) {
   const pre = [process.env.INVOICE_AI_MODEL].filter(Boolean);
   const ver = (n) => { const m = n.match(/gemini-(\d+(?:\.\d+)?)-flash$/); return m ? parseFloat(m[1]) : -1; };
   const flash = list.filter((n) => ver(n) > 0).sort((a, b) => ver(b) - ver(a));
-  return [...new Set([...pre, ...flash.slice(0, 2), 'gemini-flash-latest', ...list.filter((n) => /flash-lite/.test(n) && !/preview|exp/.test(n)).slice(-1)])];
+  const has = (n) => list.includes(n) ? [n] : [];
+  return [...new Set([...pre, ...flash.slice(0, 1), ...has('gemini-2.5-flash'), 'gemini-flash-latest', ...has('gemini-2.5-flash-lite'), ...has('gemini-2.5-pro')])];
 }
 function groqOrder(list) {
   const pre = [process.env.INVOICE_AI_MODEL].filter(Boolean);
@@ -46,25 +47,26 @@ async function gemini(key, model, buf, mime, thinkOff = true) {
 }
 async function groqVision(key, model, buf, mime) {
   const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(24000),
-    body: JSON.stringify({ model, temperature: 0, max_tokens: 6000, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: [{ type: 'text', text: PROMPT }, { type: 'image_url', image_url: { url: `data:${mime};base64,${buf.toString('base64')}` } }] }] }) });
+    body: JSON.stringify({ model, temperature: 0, max_tokens: 3500, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: [{ type: 'text', text: PROMPT }, { type: 'image_url', image_url: { url: `data:${mime};base64,${buf.toString('base64')}` } }] }] }) });
   const d = await j(r);
   if (!r.ok) { const e = new Error((d.error && d.error.message) || ('Groq ' + r.status)); e.status = r.status; throw e; }
   return parseJSON(d.choices?.[0]?.message?.content);
 }
 
 // provider: 'gemini' | 'groq' | undefined (= both, Gemini first)
-async function extract(buf, mime, provider) {
+async function extract(buf, mime, provider, only) {
   const gkey = process.env.GEMINI_API_KEY, qkey = process.env.GROQ_API_KEY, t0 = Date.now(), tried = [];
   if (!gkey && !qkey) { const e = new Error('No AI key is configured on the server.'); e.status = 501; throw e; }
   const m = await models(gkey, qkey), want = provider || process.env.INVOICE_AI_PROVIDER || '';
   const jobs = [];
-  if (gkey && want !== 'groq') geminiOrder(m.gemini).slice(0, 3).forEach((n) => jobs.push(['gemini', n, () => gemini(gkey, n, buf, mime)]));
-  if (qkey && want !== 'gemini' && mime !== 'application/pdf') groqOrder(m.groq).forEach((n) => jobs.push(['groq', n, () => groqVision(qkey, n, buf, mime)]));
+  if (only) { const n = String(only).replace(/[^\w.\/\-]/g, ''); if (m.gemini.includes(n) || /^gemini/.test(n)) jobs.push(['gemini', n, () => gemini(gkey, n, buf, mime)]); else jobs.push(['groq', n, () => groqVision(qkey, n, buf, mime)]); }
+  else if (gkey && want !== 'groq') geminiOrder(m.gemini).slice(0, 5).forEach((n) => jobs.push(['gemini', n, () => gemini(gkey, n, buf, mime)]));
+  if (!only && qkey && want !== 'gemini' && mime !== 'application/pdf') groqOrder(m.groq).forEach((n) => jobs.push(['groq', n, () => groqVision(qkey, n, buf, mime)]));
   for (const [prov, model, run] of jobs) {
     if (Date.now() - t0 > 19000) { tried.push({ provider: prov, model, error: 'skipped (time)' }); continue; }
     const s = Date.now();
     try { const data = await run(); if (!data || typeof data !== 'object') throw new Error('empty answer'); return { data, provider: prov, model, ms: Date.now() - s, tried }; }
-    catch (e) { tried.push({ provider: prov, model, error: String(e.message).slice(0, 160), status: e.status || 0, ms: Date.now() - s }); }
+    catch (e) { tried.push({ provider: prov, model, error: String(e.message).slice(0, 300), status: e.status || 0, ms: Date.now() - s }); }
   }
   const e = new Error('No AI model could read this invoice: ' + tried.map((x) => `${x.provider}/${x.model}: ${x.error}`).join(' | ').slice(0, 500)); e.status = 502; e.tried = tried; throw e;
 }

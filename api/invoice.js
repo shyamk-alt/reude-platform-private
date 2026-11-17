@@ -26,7 +26,7 @@ module.exports = async (req, res) => {
         if (q.selftest === 'notinvoice') { const b = Buffer.from('This is a plain text file. The upload must reject it.\n'); return send(200, { id: 'not_an_invoice.txt', rejected: !kind(b), detected: kind(b) }); }
         const t = EXP[q.selftest]; if (!t) return send(404, { error: 'unknown sample' });
         const buf = await sample(t.file, req), got0 = Date.now();
-        let r; try { r = await X.extract(buf, t.mime, q.provider); } catch (e) { return send(200, { id: q.selftest, file: t.file, ok: false, error: e.message, tried: e.tried }); }
+        let r; try { r = await X.extract(buf, t.mime, q.provider, q.model); } catch (e) { return send(200, { id: q.selftest, file: t.file, ok: false, error: e.message, tried: e.tried }); }
         const d = L.clean(r.data), s = L.score(d, t.expect), issues = L.validate(d), block = issues.filter((i) => i.level === 'block').map((i) => i.code), warn = issues.filter((i) => i.level === 'warn').map((i) => i.code);
         const wantB = t.behaviour.block, bOk = wantB.length === block.length && wantB.every((c) => block.includes(c)), wOk = warn.length === 0 || t.behaviour.warn.length > 0;
         return send(200, { id: q.selftest, file: t.file, ok: true, provider: r.provider, model: r.model, ms: r.ms, fallbacks: r.tried, accuracy: s.accuracy, fields: s.fields, correct: s.correct, criticalAccuracy: s.criticalAccuracy, criticalFields: s.criticalFields, criticalCorrect: s.criticalCorrect, wrong: s.wrong,

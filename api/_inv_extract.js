@@ -38,14 +38,14 @@ function groqOrder(list) {
 
 async function gemini(key, model, buf, mime, thinkOff = true) {
   const body = { contents: [{ role: 'user', parts: [{ text: PROMPT }, { inlineData: { mimeType: mime, data: buf.toString('base64') } }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 8192, ...(thinkOff ? { thinkingConfig: { thinkingBudget: 0 } } : {}) } };
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body), signal: AbortSignal.timeout(28000) });
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body), signal: AbortSignal.timeout(24000) });
   const d = await j(r);
   if (!r.ok) { const m = (d.error && d.error.message) || ('Gemini ' + r.status); if (thinkOff && r.status === 400 && /think/i.test(m)) return gemini(key, model, buf, mime, false); const e = new Error(m); e.status = r.status; throw e; }
   const t = ((d.candidates || [])[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
   return parseJSON(t);
 }
 async function groqVision(key, model, buf, mime) {
-  const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(28000),
+  const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(24000),
     body: JSON.stringify({ model, temperature: 0, max_tokens: 6000, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: [{ type: 'text', text: PROMPT }, { type: 'image_url', image_url: { url: `data:${mime};base64,${buf.toString('base64')}` } }] }] }) });
   const d = await j(r);
   if (!r.ok) { const e = new Error((d.error && d.error.message) || ('Groq ' + r.status)); e.status = r.status; throw e; }
@@ -61,7 +61,7 @@ async function extract(buf, mime, provider) {
   if (gkey && want !== 'groq') geminiOrder(m.gemini).slice(0, 3).forEach((n) => jobs.push(['gemini', n, () => gemini(gkey, n, buf, mime)]));
   if (qkey && want !== 'gemini' && mime !== 'application/pdf') groqOrder(m.groq).forEach((n) => jobs.push(['groq', n, () => groqVision(qkey, n, buf, mime)]));
   for (const [prov, model, run] of jobs) {
-    if (Date.now() - t0 > 45000) { tried.push({ provider: prov, model, error: 'skipped (time)' }); continue; }
+    if (Date.now() - t0 > 19000) { tried.push({ provider: prov, model, error: 'skipped (time)' }); continue; }
     const s = Date.now();
     try { const data = await run(); if (!data || typeof data !== 'object') throw new Error('empty answer'); return { data, provider: prov, model, ms: Date.now() - s, tried }; }
     catch (e) { tried.push({ provider: prov, model, error: String(e.message).slice(0, 160), status: e.status || 0, ms: Date.now() - s }); }

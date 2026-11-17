@@ -1,4 +1,17 @@
 {
-  "functions": { "api/*.js": { "maxDuration": 30 } },
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "functions": {
+    "api/*.js": {
+      "maxDuration": 30
+    },
+    "api/invoice.js": {
+      "maxDuration": 60,
+      "includeFiles": "samples/**"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
 }

@@ -23,49 +23,53 @@ async function models(gkey, qkey) {
   if (qkey) { try { const r = await fetch('https://api.groq.com/openai/v1/models', { headers: { authorization: 'Bearer ' + qkey }, signal: AbortSignal.timeout(8000) }); const d = await j(r); out.groq = (d.data || []).map((m) => m.id); } catch (e) { /* keep empty */ } }
   cache = out; return out;
 }
-// newest "gemini-<ver>-flash" first, then the alias, then lite
+// Measured on the live key (Nov 2026): gemini-3.1-flash-lite reads an invoice in 3-6 s. gemini-3.5-flash is correct but takes ~22 s.
+// gemini-3.7/3.8-flash and gemini-flash-latest time out, gemini-2.5-* is closed to new keys, gemini-3.5-flash-lite rejects the request. So: fast one first, slow ones last.
+const FAST = ['gemini-3.1-flash-lite'], SLOW = ['gemini-3.5-flash', 'gemini-3-flash-preview'];
 function geminiOrder(list) {
-  const pre = [process.env.INVOICE_AI_MODEL].filter(Boolean);
-  const ver = (n) => { const m = n.match(/gemini-(\d+(?:\.\d+)?)-flash$/); return m ? parseFloat(m[1]) : -1; };
-  const flash = list.filter((n) => ver(n) > 0).sort((a, b) => ver(b) - ver(a));
-  const has = (n) => list.includes(n) ? [n] : [];
-  return [...new Set([...pre, ...flash.slice(0, 1), ...has('gemini-2.5-flash'), 'gemini-flash-latest', ...has('gemini-2.5-flash-lite'), ...has('gemini-2.5-pro')])];
+  const pre = [process.env.INVOICE_AI_MODEL].filter((n) => n && /^gemini/.test(n)), has = (n) => !list.length || list.includes(n);
+  return { fast: [...new Set([...pre, ...FAST.filter(has)])], slow: SLOW.filter((n) => has(n) && !pre.includes(n)) };
 }
 function groqOrder(list) {
-  const pre = [process.env.INVOICE_AI_MODEL].filter(Boolean);
-  const vis = list.filter((n) => /llama-4|maverick|scout|vision|qwen3\.[5-9]|qwen.*vl|gemma-?[34]/i.test(n) && !/whisper|guard|tts|embed/i.test(n));
-  return [...new Set([...pre, ...vis])].slice(0, 4);
+  const pre = [process.env.INVOICE_AI_MODEL].filter((n) => n && !/^gemini/.test(n));
+  const vis = list.filter((n) => /qwen3\.[5-9]|qwen.*vl|llama-4|maverick|scout|vision/i.test(n) && !/whisper|guard|tts|embed|safeguard|orpheus/i.test(n));
+  return [...new Set([...pre, ...vis])].slice(0, 2);
 }
 
-async function gemini(key, model, buf, mime, thinkOff = true) {
+async function gemini(key, model, buf, mime, ms = 24000, thinkOff = true) {
   const body = { contents: [{ role: 'user', parts: [{ text: PROMPT }, { inlineData: { mimeType: mime, data: buf.toString('base64') } }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 8192, ...(thinkOff ? { thinkingConfig: { thinkingBudget: 0 } } : {}) } };
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body), signal: AbortSignal.timeout(24000) });
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
   const d = await j(r);
-  if (!r.ok) { const m = (d.error && d.error.message) || ('Gemini ' + r.status); if (thinkOff && r.status === 400 && /think/i.test(m)) return gemini(key, model, buf, mime, false); const e = new Error(m); e.status = r.status; throw e; }
+  if (!r.ok) { const m = (d.error && d.error.message) || ('Gemini ' + r.status); if (thinkOff && r.status === 400 && /think/i.test(m)) return gemini(key, model, buf, mime, ms, false); const e = new Error(m); e.status = r.status; throw e; }
   const t = ((d.candidates || [])[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
   return parseJSON(t);
 }
-async function groqVision(key, model, buf, mime) {
-  const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(24000),
+async function groqVision(key, model, buf, mime, ms = 24000) {
+  const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(ms),
     body: JSON.stringify({ model, temperature: 0, max_tokens: 3500, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: [{ type: 'text', text: PROMPT }, { type: 'image_url', image_url: { url: `data:${mime};base64,${buf.toString('base64')}` } }] }] }) });
   const d = await j(r);
   if (!r.ok) { const e = new Error((d.error && d.error.message) || ('Groq ' + r.status)); e.status = r.status; throw e; }
   return parseJSON(d.choices?.[0]?.message?.content);
 }
 
-// provider: 'gemini' | 'groq' | undefined (= both, Gemini first)
+// provider: 'gemini' | 'groq' | undefined (= all, fast Gemini first). only = one exact model (used by the self-test).
 async function extract(buf, mime, provider, only) {
-  const gkey = process.env.GEMINI_API_KEY, qkey = process.env.GROQ_API_KEY, t0 = Date.now(), tried = [];
+  const gkey = process.env.GEMINI_API_KEY, qkey = process.env.GROQ_API_KEY, t0 = Date.now(), tried = [], BUDGET = 26000;
   if (!gkey && !qkey) { const e = new Error('No AI key is configured on the server.'); e.status = 501; throw e; }
   const m = await models(gkey, qkey), want = provider || process.env.INVOICE_AI_PROVIDER || '';
-  const jobs = [];
-  if (only) { const n = String(only).replace(/[^\w.\/\-]/g, ''); if (m.gemini.includes(n) || /^gemini/.test(n)) jobs.push(['gemini', n, () => gemini(gkey, n, buf, mime)]); else jobs.push(['groq', n, () => groqVision(qkey, n, buf, mime)]); }
-  else if (gkey && want !== 'groq') geminiOrder(m.gemini).slice(0, 5).forEach((n) => jobs.push(['gemini', n, () => gemini(gkey, n, buf, mime)]));
-  if (!only && qkey && want !== 'gemini' && mime !== 'application/pdf') groqOrder(m.groq).forEach((n) => jobs.push(['groq', n, () => groqVision(qkey, n, buf, mime)]));
-  for (const [prov, model, run] of jobs) {
-    if (Date.now() - t0 > 19000) { tried.push({ provider: prov, model, error: 'skipped (time)' }); continue; }
+  const jobs = [], G = (n, cap) => jobs.push(['gemini', n, (ms) => gemini(gkey, n, buf, mime, ms), cap]), Q = (n, cap) => jobs.push(['groq', n, (ms) => groqVision(qkey, n, buf, mime, ms), cap]);
+  if (only) { const n = String(only).replace(/[^\w.\/\-]/g, ''); if (/^gemini/.test(n)) G(n, BUDGET); else Q(n, BUDGET); }
+  else {
+    const go = geminiOrder(m.gemini), useG = gkey && want !== 'groq', useQ = qkey && want !== 'gemini' && mime !== 'application/pdf';
+    if (useG) go.fast.forEach((n) => G(n, 13000));
+    if (useQ) groqOrder(m.groq).forEach((n) => Q(n, 12000));
+    if (useG) go.slow.forEach((n) => G(n, BUDGET));
+  }
+  for (const [prov, model, run, cap] of jobs) {
+    const left = BUDGET - (Date.now() - t0);
+    if (left < 3000) { tried.push({ provider: prov, model, error: 'skipped (time)' }); continue; }
     const s = Date.now();
-    try { const data = await run(); if (!data || typeof data !== 'object') throw new Error('empty answer'); return { data, provider: prov, model, ms: Date.now() - s, tried }; }
+    try { const data = await run(Math.min(cap, left)); if (!data || typeof data !== 'object') throw new Error('empty answer'); return { data, provider: prov, model, ms: Date.now() - s, tried }; }
     catch (e) { tried.push({ provider: prov, model, error: String(e.message).slice(0, 300), status: e.status || 0, ms: Date.now() - s }); }
   }
   const e = new Error('No AI model could read this invoice: ' + tried.map((x) => `${x.provider}/${x.model}: ${x.error}`).join(' | ').slice(0, 500)); e.status = 502; e.tried = tried; throw e;

@@ -238,6 +238,7 @@
     var a = h('a', { href: '#', class: 'inv-navlink', onclick: function (e) { e.preventDefault(); var s = $('#side'); if (s) s.classList.remove('open'); open(); } }, h('span', { class: 'ic' }, '🧾'), 'Invoices (AI)', h('span', { class: 'inv-nav-new' }, 'NEW'));
     var p = n.querySelector('a[href="#/procurement"]'); if (p && p.nextSibling) n.insertBefore(a, p.nextSibling); else n.appendChild(a);
   }
+  window.addEventListener('reude-open-invoices', function () { open(); });
   function boot() { nav(); var n = $('#nav'); if (n) new MutationObserver(nav).observe(n, { childList: true }); else setTimeout(boot, 400); }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && root) close(); });
   if (/^\/(track|task|driver|shop|invoice)(\/|$)/.test(location.pathname)) return;   // public pages have no menu

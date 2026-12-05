@@ -21,7 +21,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 /* shell */
 .app{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
-.side{background:var(--navy);color:#cfdae8;display:flex;flex-direction:column;padding:16px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+.side{background:var(--navy);color:#cfdae8;display:flex;flex-direction:column;padding:16px 12px;position:sticky;top:0;height:100vh;overflow:hidden}
 .brand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px}
 .brand .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--orange),#f08a3a);display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px}
 .brand b{display:block;color:#fff;font-size:14px;letter-spacing:.02em}.brand span{font-size:11px;color:#8fa4bd}
@@ -32,7 +32,17 @@ button,input,select,textarea{font:inherit;color:inherit}
 .nav .ic{width:18px;text-align:center;opacity:.9}
 .nav .badge{margin-left:auto;background:var(--orange);color:#fff;font-size:11px;font-weight:700;border-radius:20px;padding:1px 7px}
 .nav .badge.soft{background:var(--navy3);color:#cfdae8}
-.side .who{margin-top:auto;padding:12px 8px 4px;border-top:1px solid var(--navy3);font-size:12px}
+.side .brand{flex:none}
+.side #nav{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--navy3) transparent}
+.side .navpin{flex:none;padding-top:4px;border-top:1px solid var(--navy3)}
+.nav .sec{color:#7d90a8;white-space:nowrap}
+.side .brand{padding-bottom:10px}
+.side .nav .sec{padding:10px 10px 3px}
+.side .nav a{white-space:nowrap;padding:5px 10px}
+.side .navpin .sec{padding-top:8px}
+.nav a .lbl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav a .badge,.nav a .inv-nav-new{flex:none;margin-left:auto}
+.side .who{flex:none;margin-top:0;padding:8px 8px 2px;border-top:1px solid var(--navy3);font-size:12px}
 .side .who label{display:block;color:#8fa4bd;margin-bottom:5px}
 .side select{width:100%;background:var(--navy2);color:#fff;border:1px solid var(--navy3);border-radius:8px;padding:7px 8px}
 .main{min-width:0;display:flex;flex-direction:column}

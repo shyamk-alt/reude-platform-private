@@ -59,8 +59,10 @@ Pushing to `main` does not deploy by itself. Create a deployment from the Vercel
 - Automatic WhatsApp (optional, WhatsApp Cloud API): `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` (and `WHATSAPP_TEMPLATE` for an approved one-variable template). Without them the green wa.me buttons still work.
 - Admin → Settings has ON/OFF switches and Send Test Email / Send Test WhatsApp buttons.
 
-## Supabase (accounts + relational tables)
-- Project: `reude-platform` (ref `azjletpmkpgditfpqmlj`). Browser settings come from `/api/config` (env `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`; see `.env.example`). Only the publishable key is used; never put a secret key in the app.
-- Tables: `profiles` (users + role), `products`, `orders`, `payments`, all with row level security. SQL is in `supabase/schema.sql`.
-- First account to sign up becomes Admin; later sign-ups are Customers. Public tracking by code: `rpc/track_order`.
-- Sign up / log in: open the app → Account. The rest of the platform stays open without login.
+## Appwrite (orders, tracking and Team Storage)
+- Supabase is removed. The app talks to Appwrite through `lib/appwrite.js` (REST, same shape as the Appwrite Web SDK: Client, Databases, Storage). `lib/tracking.js` keeps the one central order list.
+- Settings come from `/api/config` (Vercel env): `VITE_APPWRITE_ENDPOINT` (https://cloud.appwrite.io/v1), `VITE_APPWRITE_PROJECT_ID`, `VITE_APPWRITE_DATABASE_ID` (reude_db), `VITE_APPWRITE_BUCKET_ID` (team_files). Nothing secret is used in the browser.
+- One-time setup: `APPWRITE_PROJECT_ID=... APPWRITE_API_KEY=... node appwrite/setup.mjs` creates database `reude_db`, collections `orders`, `tasks`, `inventory`, `payments`, bucket `team_files` (10 MB, jpg/png/pdf/doc/docx/xlsx/csv) and 6 demo orders. Then add the Web platform `reude-platform.vercel.app` in the Appwrite console and set the env vars above.
+- Without a Project ID the Orders and Live tracking pages run in demo mode (6 orders kept in the browser). Team Storage shows "Cannot reach Appwrite. Retry" and the local backup list.
+- Order status flow: Placed, Packed, Shipped, Out for Delivery, Delivered. "Update Status / Scan" on the Orders page writes the next step to the `orders` collection; Live tracking reads the same documents and refreshes by itself.
+- Accepting an order is stored on the order in the shared workspace (no database function needed).

@@ -1,0 +1,35 @@
+/* tracking.css - Orders summary + table and the Live tracking timeline (all classes start with trk-) */
+.trk-banner{margin:0}
+.trk-kpis .kpi .v{font-size:24px}
+.trk-tbl td,.trk-tbl th{vertical-align:middle}
+.trk-act{justify-content:flex-end}
+.trk-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 16px;text-align:center}
+.trk-q{min-width:260px;max-width:340px}
+.trk-card{gap:8px}
+.trk-bar{height:8px;border-radius:4px;background:var(--line2);overflow:hidden}
+.trk-bar>i{display:block;height:100%;background:var(--blue2);border-radius:4px;transition:width .4s ease}
+.trk-bar.done>i{background:var(--green)}
+.trk-back{align-self:flex-start}
+.trk-id{margin:0;font-size:22px;letter-spacing:.01em}
+.trk-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;font-size:13px}
+.trk-meta div{display:flex;flex-direction:column;gap:2px}
+.trk-prog{display:flex;flex-direction:column;gap:6px}
+.trk-prog .trk-bar{height:10px}
+.trk-steps{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);position:relative}
+.trk-steps li{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;position:relative;padding:0 4px;font-size:13px}
+.trk-steps li::before{content:"";position:absolute;top:15px;left:-50%;width:100%;height:3px;background:var(--line);z-index:0}
+.trk-steps li:first-child::before{display:none}
+.trk-steps li.done::before,.trk-steps li.cur::before{background:var(--green)}
+.trk-steps li.cur::before{background:linear-gradient(90deg,var(--green),var(--blue2))}
+.trk-dot{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--line);color:#6b7785;position:relative;z-index:1;border:3px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.trk-steps li.done .trk-dot{background:var(--green);color:#fff;box-shadow:0 0 0 1px var(--green)}
+.trk-steps li.cur .trk-dot{background:var(--blue2);color:#fff;box-shadow:0 0 0 1px var(--blue2),0 0 0 5px var(--blue-soft)}
+.trk-steps li.todo b{color:var(--faint);font-weight:600}
+.trk-h2{margin:6px 0 0;font-size:15px}
+@media(max-width:640px){
+  .trk-meta{grid-template-columns:1fr}
+  .trk-steps{grid-template-columns:1fr;gap:14px}
+  .trk-steps li{flex-direction:row;text-align:left;gap:10px;align-items:center}
+  .trk-steps li::before{display:none}
+  .trk-q{min-width:0;width:100%;max-width:none}
+}

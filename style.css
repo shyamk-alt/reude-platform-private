@@ -34,7 +34,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .nav .badge.soft{background:var(--navy3);color:#cfdae8}
 .side .brand{flex:none}
 .side #nav{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--navy3) transparent}
-.side .navpin{flex:none;padding-top:4px;border-top:1px solid var(--navy3)}
+.side .navpin{flex:none;padding-top:4px}
 .nav .sec{color:#7d90a8;white-space:nowrap}
 .side .brand{padding-bottom:10px}
 .side .nav .sec{padding:10px 10px 3px}
@@ -42,7 +42,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .side .navpin .sec{padding-top:8px}
 .nav a .lbl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nav a .badge,.nav a .inv-nav-new{flex:none;margin-left:auto}
-.side .who{flex:none;margin-top:0;padding:8px 8px 2px;border-top:1px solid var(--navy3);font-size:12px}
+.side .who{flex:none;margin-top:0;padding:8px 8px 2px;font-size:12px}
 .side .who label{display:block;color:#8fa4bd;margin-bottom:5px}
 .side select{width:100%;background:var(--navy2);color:#fff;border:1px solid var(--navy3);border-radius:8px;padding:7px 8px}
 .main{min-width:0;display:flex;flex-direction:column}

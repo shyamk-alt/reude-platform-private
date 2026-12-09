@@ -60,9 +60,10 @@ Pushing to `main` does not deploy by itself. Create a deployment from the Vercel
 - Admin → Settings has ON/OFF switches and Send Test Email / Send Test WhatsApp buttons.
 
 ## Appwrite (orders, tracking and Team Storage)
-- Supabase is removed. The app talks to Appwrite through `lib/appwrite.js` (REST, same shape as the Appwrite Web SDK: Client, Databases, Storage). `lib/tracking.js` keeps the one central order list.
+- The app talks to Appwrite through `lib/appwrite.js` (REST, same shape as the Appwrite Web SDK: Client, Databases, Storage). `lib/tracking.js` keeps the one central order list.
 - Settings come from `/api/config` (Vercel env): `VITE_APPWRITE_ENDPOINT` (https://cloud.appwrite.io/v1), `VITE_APPWRITE_PROJECT_ID`, `VITE_APPWRITE_DATABASE_ID` (reude_db), `VITE_APPWRITE_BUCKET_ID` (team_files). Nothing secret is used in the browser.
 - One-time setup: `APPWRITE_PROJECT_ID=... APPWRITE_API_KEY=... node appwrite/setup.mjs` creates database `reude_db`, collections `orders`, `tasks`, `inventory`, `payments`, bucket `team_files` (10 MB, jpg/png/pdf/doc/docx/xlsx/csv) and 6 demo orders. Then add the Web platform `reude-platform.vercel.app` in the Appwrite console and set the env vars above.
-- Without a Project ID the Orders and Live tracking pages run in demo mode (6 orders kept in the browser). Team Storage shows "Cannot reach Appwrite. Retry" and the local backup list.
+- Without a Project ID the whole site runs in Demo Mode. Orders and Live tracking keep 6 orders in the browser. Team Storage shows a blue note "Demo Mode - Upload will work after setup" and keeps uploaded files in the browser (localStorage, 2 MB per file, 3 MB in all). Once `VITE_APPWRITE_PROJECT_ID` is set on Vercel and the site is redeployed, uploads go to the Appwrite bucket instead; files added in Demo Mode stay in that browser only and are not copied over. If the Project ID is set but Appwrite cannot be reached, Team Storage shows the red "Cannot reach Appwrite. Retry" message and the local list backup.
+- Vercel variable names: `VITE_APPWRITE_PROJECT_ID` (required), `VITE_APPWRITE_ENDPOINT` (default https://cloud.appwrite.io/v1), `VITE_APPWRITE_DATABASE_ID` (default reude_db), `VITE_APPWRITE_BUCKET_ID` (default team_files).
 - Order status flow: Placed, Packed, Shipped, Out for Delivery, Delivered. "Update Status / Scan" on the Orders page writes the next step to the `orders` collection; Live tracking reads the same documents and refreshes by itself.
 - Accepting an order is stored on the order in the shared workspace (no database function needed).

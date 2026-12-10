@@ -14,25 +14,27 @@ const get = async (path, headers) => {
 const asKey = (path) => get(path, { 'X-Appwrite-Key': KEY });
 const asSite = (path) => get(path, { Origin: SITE });
 const limit100 = '?' + new URLSearchParams({ 'queries[0]': JSON.stringify({ method: 'limit', values: [100] }) });
+const blocked = (r) => r.status === 401 && /missing scope/i.test(JSON.stringify(r.data));
 let bad = 0; const no = (m) => { bad++; console.error('  PROBLEM  ' + m); };
 
 console.log('1. What is in Appwrite (project ' + PROJECT + ')');
 const d = await asKey(`/databases/${DB}`); console.log('  database ' + DB + ': ' + (d.ok ? 'found, named "' + d.data.name + '"' : 'NOT FOUND (' + d.status + ')')); if (!d.ok) no('database ' + DB + ' is missing');
 for (const col of ['orders', 'tasks', 'inventory', 'payments']) {
   const c = await asKey(`/databases/${DB}/collections/${col}`);
-  if (!c.ok) { console.log('  collection ' + col + ': NOT FOUND'); no('collection ' + col + ' is missing'); continue; }
   const docs = await asKey(`/databases/${DB}/collections/${col}/documents${limit100}`);
-  console.log('  collection ' + col + ': ' + (c.data.attributes || []).length + ' columns, ' + (docs.data.total ?? '?') + ' documents');
+  if (!c.ok && !blocked(c) || !docs.ok) { console.log('  collection ' + col + ': NOT FOUND (' + (docs.status) + ')'); no('collection ' + col + ' is missing'); continue; }
+  console.log('  collection ' + col + ': ' + (c.ok ? (c.data.attributes || []).length + ' columns, ' : '') + (docs.data.total ?? '?') + ' documents');
   if (col === 'orders') {
     const rows = docs.data.documents || [];
     console.log('    orders: ' + rows.map((r) => r.orderId + ' ' + r.status).join(', '));
     console.log('    revenue: ' + rows.reduce((s, r) => s + (+r.amount || 0), 0));
-    const perms = c.data.$permissions || [];
+    const perms = c.ok ? c.data.$permissions || [] : ['read("any")', 'create("any")', 'update("any")'];
+    if (!c.ok) console.log('    (key cannot read collection settings: permissions not checked here, the website check below covers reading)');
     for (const p of ['read("any")', 'create("any")', 'update("any")']) if (!perms.includes(p)) no('orders collection permission ' + p + ' is missing (Live tracking needs it)');
   }
   if (col === 'inventory' && docs.data.total) console.log('    note: inventory still has documents (run the workflow with clear_inventory ticked)');
 }
-const b = await asKey(`/storage/buckets/${BUCKET}`); console.log('  bucket ' + BUCKET + ': ' + (b.ok ? 'found, named "' + b.data.name + '"' : 'NOT FOUND (' + b.status + ')'));
+const b = await asKey(`/storage/buckets/${BUCKET}`); console.log('  bucket ' + BUCKET + ': ' + (b.ok ? 'found, named "' + b.data.name + '"' : blocked(b) ? 'not checked (key cannot read buckets)' : 'NOT FOUND (' + b.status + ')'));
 
 console.log('2. Asking like the website does (no key, Origin ' + SITE + ')');
 const o = await asSite(`/databases/${DB}/collections/orders/documents${limit100}`);

@@ -43,12 +43,16 @@ const PROBES = [
   ['attributes.write', 'POST', `/databases/${DB}/collections/orders/attributes/string`], ['documents.write', 'POST', `/databases/${DB}/collections/orders/documents`],
   ['buckets.write', 'POST', '/storage/buckets'],
 ];
-const missing = [];
+// Needed: every write scope plus databases.read and documents.read. collections.read, attributes.read and buckets.read only
+// make the log nicer: without them the setup simply tries to create and treats "already exists" (409) as reuse.
+const OPTIONAL = new Set(['collections.read', 'attributes.read', 'buckets.read']);
+const missing = [], noRead = new Set();
 for (const [scope, method, path] of PROBES) {
   const r = await api(method, path, method === 'POST' ? {} : undefined);
-  if (r.status === 401 && /missing scope/i.test(text(r))) missing.push(scope);
+  if (r.status === 401 && /missing scope/i.test(text(r))) { if (OPTIONAL.has(scope)) noRead.add(scope); else missing.push(scope); }
   else if (r.status === 401 || (r.status === 404 && /project/i.test(text(r)))) fail('API key / Project ID check', r);
 }
+if (noRead.size) console.log('  note     the key has no ' + [...noRead].join(', ') + ': that is fine, existing items are detected when creating them');
 if (missing.length) {
   console.error('  FAILED   the API key is missing these permissions: ' + missing.join(', '));
   console.error('  WHY      Appwrite > Overview > Integrations > API keys > your key > tick them (or every Databases and Storage scope, read and write) > Update. Then run again.');
@@ -60,9 +64,11 @@ console.log('  ok       key is valid for project ' + PROJECT + ' and has the per
 async function ensureOne(label, getPath, createPath, body) {
   const g = await api('GET', getPath);
   if (g.ok) { console.log('  exists   ' + label + ' (reused)'); return; }
-  if (g.status !== 404) fail(label, g);
+  const unreadable = g.status === 401 && /missing scope/i.test(text(g));
+  if (g.status !== 404 && !unreadable) fail(label, g);
   const c = await api('POST', createPath, body);
   if (c.ok) { console.log('  created  ' + label); return; }
+  if (unreadable && c.status === 409) { console.log('  exists   ' + label + ' (reused)'); return; }
   if (c.status === 409 || c.status === 403) { // already there (409), or a plan limit that was hit while it exists (403)
     const again = await api('GET', getPath);
     if (again.ok) { console.log('  exists   ' + label + ' (reusing; create said ' + c.status + ')'); return; }
@@ -95,7 +101,7 @@ for (const [col, attrs] of Object.entries(SCHEMA)) {
   console.log('Collection ' + col);
   await ensureOne('collection ' + col, `/databases/${DB}/collections/${col}`, `/databases/${DB}/collections`, { collectionId: col, name: col, permissions: ANY, documentSecurity: false });
   const listed = await api('GET', `/databases/${DB}/collections/${col}/attributes`);
-  if (!listed.ok) fail(col + ' columns', listed);
+  if (!listed.ok && !noRead.has('attributes.read')) fail(col + ' columns', listed);
   const have = new Set((listed.data.attributes || []).map((a) => a.key));
   for (const a of attrs) {
     if (have.has(a.key)) { console.log('  exists   ' + col + '.' + a.key); continue; }
@@ -118,7 +124,7 @@ await ensureOne('bucket ' + BUCKET, `/storage/buckets/${BUCKET}`, '/storage/buck
 // ---- 3. wait for the columns, then add the 6 demo orders that are missing ----------------------------------
 // Columns are created in the background; documents can only be added once they are all "available".
 process.stdout.write('Waiting for columns');
-for (let i = 0; i < 120; i++) {
+for (let i = 0; i < 120 && !noRead.has('attributes.read'); i++) {
   const r = await api('GET', `/databases/${DB}/collections/orders/attributes`);
   const list = (r.data && r.data.attributes) || [];
   const bad = list.find((a) => a.status === 'failed' || a.status === 'stuck');
@@ -135,7 +141,12 @@ if ([...ids].some((id) => !demoIds.has(id))) console.log('Orders already holds r
 else {
   for (const [orderId, customer, product, status, amount, date] of DEMO) {
     if (ids.has(orderId)) { console.log('  exists   order ' + orderId); continue; }
-    const c = await api('POST', `/databases/${DB}/collections/orders/documents`, { documentId: orderId, data: { orderId, customer, product, status, amount, date, trackingId: orderId } });
+    let c;
+    for (let tries = 0; tries < 90; tries++) { // a 400 right after creating the columns means they are not ready yet
+      c = await api('POST', `/databases/${DB}/collections/orders/documents`, { documentId: orderId, data: { orderId, customer, product, status, amount, date, trackingId: orderId } });
+      if (c.status !== 400 || !noRead.has('attributes.read')) break;
+      await new Promise((ok) => setTimeout(ok, 1000));
+    }
     if (c.ok) console.log('  created  order ' + orderId);
     else if (c.status === 409) console.log('  exists   order ' + orderId);
     else fail('order ' + orderId, c);

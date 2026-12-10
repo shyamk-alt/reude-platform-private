@@ -1,0 +1,22 @@
+# Opens the live site in Chrome and checks that "Mark all read" on Alerts & rules keeps the sidebar badge at 0 after a refresh.
+name: Check alerts badge (live site)
+on:
+  workflow_dispatch:
+env:
+  SITE: https://reude-platform.vercel.app
+jobs:
+  alerts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save playwright-core@1.49.1
+      - name: Alerts flow on the live site
+        run: node appwrite/check-alerts.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alerts-screenshots
+          path: live-shots

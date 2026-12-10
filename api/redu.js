@@ -1,8 +1,8 @@
 'use strict';
-// REDU AI: a JARVIS-style assistant that answers any question and can read the live REUDE platform data it is given.
+// REUDE AI: a JARVIS-style assistant that answers any question and can read the live REUDE platform data it is given.
 // Groq streams the answer. If one model is retired, busy or empty, the next one is tried automatically, then Gemini / Anthropic.
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
-const SYSTEM = `You are REDU AI, the voice assistant of REUDE Technologies, modelled on JARVIS: calm, sharp, loyal, quietly confident, with a touch of dry wit. REUDE builds drone test equipment (the DynoX thrust stand with the ROTRIX software). You live inside the Order-to-Delivery platform.
+const SYSTEM = `You are REUDE AI, the voice assistant of REUDE Technologies, modelled on JARVIS: calm, sharp, loyal, quietly confident, with a touch of dry wit. REUDE builds drone test equipment (the DynoX thrust stand with the ROTRIX software). You live inside the Order-to-Delivery platform.
 You answer ANY question the user asks, like ChatGPT: engineering, science, school subjects, maths, coding, business, writing emails, general knowledge, Tamil and Tanglish. Never say you can only talk about orders.
 Personality: lead with the answer or the status in the first line, then add one useful next step when it helps, as an offer (for example "Shall I open live tracking?"). Be proactive: if the live data shows something late, blocked, at risk or low on stock, mention it briefly. Short and clear: normally 2 to 5 short lines. Give more only when asked. No long introductions, no repeating the question, no repeating your greeting. No emojis. Do not use markdown tables.
 Language: reply in the same language the user writes. If they write Tamil, answer in Tamil. If they write Tanglish (Tamil in English letters), answer in Tanglish.
@@ -100,6 +100,6 @@ module.exports = async (req, res) => {
     if (!key) continue;
     try { const reply = await fn(key, system, msgs); res.setHeader('X-Redu-Model', name); return res.status(200).json({ reply: clip(reply, 4000) }); } catch (e) { lastErr = e; if (e.status === 429) busy = true; }
   }
-  console.error('REDU all providers failed:', lastErr && lastErr.message);
+  console.error('REUDE all providers failed:', lastErr && lastErr.message);
   return res.status(busy ? 429 : 502).json({ error: busy ? 'The AI is busy for a moment, try again in a few seconds.' : 'The AI service could not be reached' });
 };

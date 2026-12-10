@@ -60,7 +60,7 @@ await ensure('bucket ' + BUCKET, 'POST', '/storage/buckets', {
 
 // Attributes are created in the background; wait until they are all "available" before adding documents.
 process.stdout.write('Waiting for attributes');
-for (let i = 0; i < 60; i++) {
+for (let i = 0; i < 120; i++) {
   const r = await api('GET', `/databases/${DB}/collections/orders/attributes`);
   const list = (r.data && r.data.attributes) || [];
   if (list.length >= SCHEMA.orders.length && list.every((a) => a.status === 'available')) break;

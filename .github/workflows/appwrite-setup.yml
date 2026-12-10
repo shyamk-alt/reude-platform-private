@@ -1,34 +1,60 @@
 # One-click Appwrite setup, run from the GitHub "Actions" tab (nothing to install on your computer).
-# 1. Appwrite console > Overview > Integrations > API keys > Create key. Scopes: databases.read/write,
-#    collections.read/write, attributes.read/write, documents.read/write, buckets.read/write.
-# 2. GitHub repo > Settings > Secrets and variables > Actions > New repository secret:
+# 1. Appwrite console > Overview > Integrations > API keys > Create key. Tick every Databases and Storage scope (read and write).
+# 2. GitHub repo > Settings > Secrets and variables > Actions > "Repository secrets" > New repository secret:
 #    name APPWRITE_API_KEY, value = the key. (The key stays in GitHub Secrets; it is never in the code.)
 # 3. Actions tab > "Appwrite setup" > Run workflow.
+# It reuses everything that already exists (database, collections, columns, bucket, orders), so it is safe to run again.
 # Afterwards you can delete the key in Appwrite and the secret in GitHub.
 name: Appwrite setup
 on:
   workflow_dispatch:
     inputs:
       clear_inventory:
-        description: 'Also delete every document in the Appwrite "inventory" collection (the collection stays)'
+        description: 'Delete every document in the Appwrite "inventory" collection (the collection and the database stay)'
         type: boolean
         default: true
+env:
+  APPWRITE_ENDPOINT: https://nyc.cloud.appwrite.io/v1
+  APPWRITE_PROJECT_ID: 6b1908540029a7488c26
+  APPWRITE_DATABASE_ID: reude_db
+  APPWRITE_BUCKET_ID: 6b190a860002209d7104
+  SITE_ORIGIN: https://reude-platform.vercel.app
 jobs:
   setup:
     runs-on: ubuntu-latest
     env:
-      APPWRITE_ENDPOINT: https://nyc.cloud.appwrite.io/v1
-      APPWRITE_PROJECT_ID: 6b1908540029a7488c26
-      APPWRITE_DATABASE_ID: reude_db
-      APPWRITE_BUCKET_ID: 6b190a860002209d7104
       APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Create database reude_db, the collections and the 6 demo orders (kept if they exist)
+      - name: Check the secret exists
+        run: |
+          if [ -z "$APPWRITE_API_KEY" ]; then
+            echo "::error::The secret APPWRITE_API_KEY is empty. Add it under Settings > Secrets and variables > Actions > Repository secrets (not Dependabot, not Environment)."
+            exit 1
+          fi
+      - name: Set up Appwrite (reuses what exists)
         run: node appwrite/setup.mjs
       - name: Delete all inventory documents
         if: ${{ inputs.clear_inventory }}
         run: node appwrite/clear-inventory.mjs
+      - name: Verify Appwrite and what the website can read
+        run: node appwrite/verify.mjs
+  live-site:
+    needs: setup
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save playwright-core@1.49.1
+      - name: Open the live website and check Orders and Live tracking
+        run: node appwrite/check-live.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-site-screenshots
+          path: live-shots

@@ -1,15 +1,15 @@
 // appwrite/setup.mjs - one-time setup of the REUDE database, collections and file bucket in Appwrite.
-// Safe to run again: anything that already exists is kept.
+// Safe to run again and again: everything that already exists is reused, nothing is deleted or emptied.
 //
-//   APPWRITE_PROJECT_ID=<project id> APPWRITE_API_KEY=<server key> node appwrite/setup.mjs
+//   APPWRITE_ENDPOINT=<endpoint> APPWRITE_PROJECT_ID=<project id> APPWRITE_API_KEY=<server key> node appwrite/setup.mjs
 //
 // Create the key in the Appwrite console: Overview > Integrations > API keys. Scopes needed:
 // databases.read/write, collections.read/write, attributes.read/write, documents.read/write,
-// buckets.read/write. Keep the key on your computer only; never put it in the repo or the website.
+// buckets.read/write. Keep the key in GitHub Secrets (or on your computer); never in the repo or the website.
 const ENDPOINT = (process.env.APPWRITE_ENDPOINT || 'https://cloud.appwrite.io/v1').replace(/\/+$/, '');
 const PROJECT = process.env.APPWRITE_PROJECT_ID, KEY = process.env.APPWRITE_API_KEY;
 const DB = process.env.APPWRITE_DATABASE_ID || 'reude_db', BUCKET = process.env.APPWRITE_BUCKET_ID || 'team_files';
-if (!PROJECT || !KEY) { console.error('Set APPWRITE_PROJECT_ID and APPWRITE_API_KEY first.'); process.exit(1); }
+if (!PROJECT || !KEY) { console.error('Set APPWRITE_PROJECT_ID and APPWRITE_API_KEY first (in GitHub: the secret APPWRITE_API_KEY must be a Repository secret).'); process.exit(1); }
 
 const ANY = ['read("any")', 'create("any")', 'update("any")', 'delete("any")'];
 async function api(method, path, body) {
@@ -17,11 +17,57 @@ async function api(method, path, body) {
   const data = await res.json().catch(() => ({}));
   return { ok: res.ok, status: res.status, data };
 }
-async function ensure(label, method, path, body) {
-  const r = await api(method, path, body);
-  if (r.ok) console.log('  created  ' + label);
-  else if (r.status === 409) console.log('  exists   ' + label);
-  else { console.error('  FAILED   ' + label + ' -> ' + r.status + ' ' + (r.data.message || '')); process.exit(1); }
+const text = (r) => String((r.data && (r.data.message || '')) || '') + ' ' + String((r.data && r.data.type) || '');
+function hint(r) {
+  const t = text(r).toLowerCase();
+  if (/missing scope/.test(t)) return 'The API key is missing a permission (named above). Appwrite > Overview > Integrations > API keys > your key > tick every Databases and Storage scope (read and write) > Update, then run again.';
+  if (r.status === 401) return `This API key does not belong to Project ID ${PROJECT}. Create the key inside that project, or fix the Project ID.`;
+  if (r.status === 404 && /project/.test(t)) return `Appwrite cannot find Project ID ${PROJECT} at ${ENDPOINT}. Check the Project ID and that the endpoint is the region shown in the project Settings.`;
+  if (/maximum number|limit/.test(t)) return 'An Appwrite plan limit was reached. Reuse what you already have (the database ID must match APPWRITE_DATABASE_ID) or delete something unused in the console.';
+  return '';
+}
+function fail(label, r) {
+  console.error('  FAILED   ' + label + ' -> ' + r.status + ' ' + (r.data.message || ''));
+  const h = hint(r); if (h) console.error('  WHY      ' + h);
+  process.exit(1);
+}
+
+// ---- 0. Check the key first, so every missing permission is listed in ONE run -------------------------------
+// A scope is checked by Appwrite before the request body, so an empty POST answers 401 (scope missing) or 400 (fine).
+console.log('Checking the API key');
+const PROBES = [
+  ['databases.read', 'GET', `/databases/${DB}`], ['collections.read', 'GET', `/databases/${DB}/collections/orders`],
+  ['attributes.read', 'GET', `/databases/${DB}/collections/orders/attributes`], ['documents.read', 'GET', `/databases/${DB}/collections/orders/documents`],
+  ['buckets.read', 'GET', `/storage/buckets/${BUCKET}`],
+  ['databases.write', 'POST', '/databases'], ['collections.write', 'POST', `/databases/${DB}/collections`],
+  ['attributes.write', 'POST', `/databases/${DB}/collections/orders/attributes/string`], ['documents.write', 'POST', `/databases/${DB}/collections/orders/documents`],
+  ['buckets.write', 'POST', '/storage/buckets'],
+];
+const missing = [];
+for (const [scope, method, path] of PROBES) {
+  const r = await api(method, path, method === 'POST' ? {} : undefined);
+  if (r.status === 401 && /missing scope/i.test(text(r))) missing.push(scope);
+  else if (r.status === 401 || (r.status === 404 && /project/i.test(text(r)))) fail('API key / Project ID check', r);
+}
+if (missing.length) {
+  console.error('  FAILED   the API key is missing these permissions: ' + missing.join(', '));
+  console.error('  WHY      Appwrite > Overview > Integrations > API keys > your key > tick them (or every Databases and Storage scope, read and write) > Update. Then run again.');
+  process.exit(1);
+}
+console.log('  ok       key is valid for project ' + PROJECT + ' and has the permissions this setup needs');
+
+// ---- helpers: look first, create only what is missing ------------------------------------------------------
+async function ensureOne(label, getPath, createPath, body) {
+  const g = await api('GET', getPath);
+  if (g.ok) { console.log('  exists   ' + label + ' (reused)'); return; }
+  if (g.status !== 404) fail(label, g);
+  const c = await api('POST', createPath, body);
+  if (c.ok) { console.log('  created  ' + label); return; }
+  if (c.status === 409 || c.status === 403) { // already there (409), or a plan limit that was hit while it exists (403)
+    const again = await api('GET', getPath);
+    if (again.ok) { console.log('  exists   ' + label + ' (reusing; create said ' + c.status + ')'); return; }
+  }
+  fail(label, c);
 }
 
 const str = (key, size, required = false) => ({ type: 'string', key, size, required });
@@ -42,48 +88,57 @@ const DEMO = [
   ['REUDE106', 'Kite Logistics', 'Ground Control Station', 'Delivered', 74500, '2026-11-18'],
 ];
 
+// ---- 1. database, collections, columns ---------------------------------------------------------------------
 console.log('Database ' + DB);
-await ensure('database ' + DB, 'POST', '/databases', { databaseId: DB, name: 'REUDE' });
+await ensureOne('database ' + DB, `/databases/${DB}`, '/databases', { databaseId: DB, name: 'REUDE' });
 for (const [col, attrs] of Object.entries(SCHEMA)) {
   console.log('Collection ' + col);
-  await ensure('collection ' + col, 'POST', `/databases/${DB}/collections`, { collectionId: col, name: col, permissions: ANY, documentSecurity: false });
+  await ensureOne('collection ' + col, `/databases/${DB}/collections/${col}`, `/databases/${DB}/collections`, { collectionId: col, name: col, permissions: ANY, documentSecurity: false });
+  const listed = await api('GET', `/databases/${DB}/collections/${col}/attributes`);
+  if (!listed.ok) fail(col + ' columns', listed);
+  const have = new Set((listed.data.attributes || []).map((a) => a.key));
   for (const a of attrs) {
+    if (have.has(a.key)) { console.log('  exists   ' + col + '.' + a.key); continue; }
     const { type, ...rest } = a;
-    await ensure(`${col}.${a.key}`, 'POST', `/databases/${DB}/collections/${col}/attributes/${type}`, rest);
+    const c = await api('POST', `/databases/${DB}/collections/${col}/attributes/${type}`, rest);
+    if (c.ok) console.log('  created  ' + col + '.' + a.key);
+    else if (c.status === 409) console.log('  exists   ' + col + '.' + a.key);
+    else fail(col + '.' + a.key, c);
   }
 }
+// No indexes are needed: the website only reads orders with a plain limit.
+
+// ---- 2. file bucket ----------------------------------------------------------------------------------------
 console.log('Bucket ' + BUCKET);
-await ensure('bucket ' + BUCKET, 'POST', '/storage/buckets', {
+await ensureOne('bucket ' + BUCKET, `/storage/buckets/${BUCKET}`, '/storage/buckets', {
   bucketId: BUCKET, name: 'Team files', permissions: ANY, fileSecurity: false, enabled: true,
   maximumFileSize: 10 * 1024 * 1024, allowedFileExtensions: ['jpg', 'jpeg', 'png', 'pdf', 'doc', 'docx', 'xlsx', 'csv'],
 });
 
-// Attributes are created in the background; wait until they are all "available" before adding documents.
-process.stdout.write('Waiting for attributes');
+// ---- 3. wait for the columns, then add the 6 demo orders that are missing ----------------------------------
+// Columns are created in the background; documents can only be added once they are all "available".
+process.stdout.write('Waiting for columns');
 for (let i = 0; i < 120; i++) {
   const r = await api('GET', `/databases/${DB}/collections/orders/attributes`);
   const list = (r.data && r.data.attributes) || [];
+  const bad = list.find((a) => a.status === 'failed' || a.status === 'stuck');
+  if (bad) { console.log(''); console.error('  FAILED   column orders.' + bad.key + ' is ' + bad.status + ' ' + (bad.error || '')); process.exit(1); }
   if (list.length >= SCHEMA.orders.length && list.every((a) => a.status === 'available')) break;
   process.stdout.write('.'); await new Promise((ok) => setTimeout(ok, 1000));
 }
 console.log('');
 
-const have = await api('GET', `/databases/${DB}/collections/orders/documents`);
-if (have.ok && (have.data.total || 0) === 0) {
-  console.log('Adding 6 demo orders');
+const cur = await api('GET', `/databases/${DB}/collections/orders/documents?` + new URLSearchParams({ 'queries[0]': JSON.stringify({ method: 'limit', values: [100] }) }));
+if (!cur.ok) fail('read orders', cur);
+const ids = new Set((cur.data.documents || []).map((d) => d.$id)), demoIds = new Set(DEMO.map((d) => d[0]));
+if ([...ids].some((id) => !demoIds.has(id))) console.log('Orders already holds real orders: demo orders not added.');
+else {
   for (const [orderId, customer, product, status, amount, date] of DEMO) {
-    await ensure('order ' + orderId, 'POST', `/databases/${DB}/collections/orders/documents`, { documentId: orderId, data: { orderId, customer, product, status, amount, date, trackingId: orderId } });
+    if (ids.has(orderId)) { console.log('  exists   order ' + orderId); continue; }
+    const c = await api('POST', `/databases/${DB}/collections/orders/documents`, { documentId: orderId, data: { orderId, customer, product, status, amount, date, trackingId: orderId } });
+    if (c.ok) console.log('  created  order ' + orderId);
+    else if (c.status === 409) console.log('  exists   order ' + orderId);
+    else fail('order ' + orderId, c);
   }
-} else console.log('Orders already has data, demo orders not added.');
-
-console.log(`
-Done. Two more things (they cannot be done with an API key):
-  1. Appwrite console > Overview > Add platform > Web > hostname: reude-platform.vercel.app
-     (add localhost too if you test locally). Without this the browser blocks the requests.
-  2. Vercel > reude-platform > Settings > Environment Variables, add:
-       VITE_APPWRITE_ENDPOINT    = ${ENDPOINT}
-       VITE_APPWRITE_PROJECT_ID  = ${PROJECT}
-       VITE_APPWRITE_DATABASE_ID = ${DB}
-       VITE_APPWRITE_BUCKET_ID   = ${BUCKET}
-     then redeploy.
-`);
+}
+console.log('\nSetup finished.');

@@ -13,6 +13,10 @@ on:
         description: 'Delete every document in the Appwrite "inventory" collection (the collection and the database stay)'
         type: boolean
         default: true
+      seed_demo:
+        description: 'Add demo files (invoices, customer sheet, new orders, backups) to Storage and Backups. Files that exist are skipped.'
+        type: boolean
+        default: true
 env:
   APPWRITE_ENDPOINT: https://nyc.cloud.appwrite.io/v1
   APPWRITE_PROJECT_ID: 6b1908540029a7488c26
@@ -37,6 +41,9 @@ jobs:
           fi
       - name: Set up Appwrite (reuses what exists)
         run: node appwrite/setup.mjs
+      - name: Add demo files to Storage and Backups
+        if: ${{ inputs.seed_demo }}
+        run: node appwrite/seed-demo.mjs
       - name: Delete all inventory documents
         if: ${{ inputs.clear_inventory }}
         run: node appwrite/clear-inventory.mjs

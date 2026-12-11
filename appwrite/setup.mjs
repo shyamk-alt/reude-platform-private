@@ -84,6 +84,10 @@ const SCHEMA = {
   tasks: [str('title', 200, true), str('assignedTo', 120), str('status', 32), str('dueDate', 40)],
   inventory: [str('name', 200, true), str('sku', 64), int('stock'), num('price')],
   payments: [str('orderId', 64, true), num('amount'), str('method', 32), str('status', 32)],
+  // Reimbursement claims (Payments page): one document per claim, the bill itself is a file in the bucket.
+  claims: [str('claimNo', 32, true), str('claimantId', 64), str('claimant', 120), str('project', 160), num('amount', true), str('date', 40), str('paidBy', 64), str('status', 32, true), str('invoiceFileId', 64), str('invoiceName', 255), str('note', 400), str('paidOn', 40)],
+  // Alerts & rules: which notifications each person has already read (one document per user, ids joined by commas).
+  notification_reads: [str('userId', 64, true), str('ids', 12000)],
 };
 const DEMO = [
   ['REUDE101', 'Skyline Agro Pvt Ltd', 'DynoX 20 Survey Drone', 'Placed', 185000, '2026-12-01'],

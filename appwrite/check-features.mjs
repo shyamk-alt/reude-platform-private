@@ -1,0 +1,93 @@
+// appwrite/check-features.mjs - opens the LIVE site in a fresh Chrome and looks (read-only) at the latest changes:
+// top-bar Alerts button, 7-step Live tracking, Orders status filter and Back buttons, Admin Edit/Remove, expandable vendors,
+// Inventory buttons, Dashboard tracking card. It does not change any order, person or stock count on the server.
+//   SITE=https://reude-platform.vercel.app node appwrite/check-features.mjs     (needs: npm i playwright-core, and Chrome)
+import { chromium } from 'playwright-core';
+import { existsSync, mkdirSync } from 'node:fs';
+const SITE = (process.env.SITE || 'https://reude-platform.vercel.app').replace(/\/+$/, '');
+const exe = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
+if (!exe && !process.env.ALLOW_BUNDLED) { console.error('No Chrome found on this machine.'); process.exit(1); }
+mkdirSync('live-shots', { recursive: true });
+let bad = 0; const check = (ok, msg, extra) => { console.log((ok ? '  PASS  ' : '  FAIL  ') + msg + (ok || extra === undefined ? '' : '  -> ' + JSON.stringify(extra))); if (!ok) bad++; };
+const FLOW = ['Placed', 'Assembly', 'Testing', 'Packed', 'Shipped', 'Out for Delivery', 'Delivered'];
+const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+if (process.env.MOCK_STATE_DOWN) await ctx.route('**/api/state*', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }));
+const page = await ctx.newPage(); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+const reads = {}; page.on('response', (r) => { const m = /\/collections\/(users|orders|notification_reads|claims)\/documents/.exec(r.url()); if (m && r.request().method() === 'GET') (reads[m[1]] = reads[m[1]] || []).push(r.status()); });
+const go = async (h, ms = 1800) => { await page.evaluate((x) => { location.hash = x; }, h); await page.waitForTimeout(ms); };
+await page.goto(SITE + '/#/', { waitUntil: 'domcontentloaded' }); await page.waitForSelector('#app:not(.hide)', { timeout: 30000 }); await page.waitForTimeout(3500);
+
+console.log('Top bar and sidebar');
+check(await page.locator('#topright .alerts-pill').isVisible(), 'Alerts & rules button is in the top bar');
+check(!/Alerts & rules/.test(await page.innerText('#side')), 'sidebar has no Alerts & rules');
+const team = await page.evaluate(() => { const s = [...document.querySelectorAll('#nav .sec')].find((e) => e.textContent === 'TEAM'); const o = []; let n = s && s.nextElementSibling; while (n && !n.classList.contains('sec')) { o.push(n.innerText.replace(/\s+/g, ' ').trim()); n = n.nextElementSibling; } return o; });
+check(team.length === 2 && /Storage & Backups/.test(team[0]) && /Previous projects/.test(team[1]), 'TEAM shows Storage & Backups and Previous projects only', team);
+check(/Order tracking/.test(await page.innerText('#view')), 'Dashboard has the Order tracking card');
+await page.screenshot({ path: 'live-shots/features-dashboard.png' });
+
+console.log('Live tracking (7 steps)');
+await go('#/track', 3000);
+const cards = await page.locator('.trk-cards a').count(); console.log('  shipments listed: ' + cards);
+check(cards === 0 || /of 7/.test(await page.innerText('.trk-cards')), 'list shows "Step n of 7"');
+if (cards) {
+  const id = await page.locator('.trk-cards a').first().getAttribute('data-track'); await go('#/track/' + encodeURIComponent(id), 2500);
+  const steps = await page.evaluate(() => [...document.querySelectorAll('.trk-detail .trk-steps li')].map((l) => l.className + ':' + l.dataset.step));
+  check(JSON.stringify(steps.map((x) => x.split(':')[1])) === JSON.stringify(FLOW), 'order ' + id + ' shows the 7 steps in the right order', steps);
+  const cls = steps.map((x) => x.split(':')[0]); const cur = cls.indexOf('cur');
+  check(cur === -1 ? cls.every((c) => c === 'done') : cls.slice(0, cur).every((c) => c === 'done') && cls.slice(cur + 1).every((c) => c === 'todo'), 'ticks, current and grey steps are in sequence', cls);
+  const prog = await page.innerText('.trk-detail .trk-prog span'); const pct = Math.floor(((cur === -1 ? 7 : cur + 1) * 100) / 7);
+  check(prog.includes((cur === -1 ? 100 : pct) + '%') && /of 7/.test(prog), 'progress is out of 7 (' + prog + ')');
+  await page.screenshot({ path: 'live-shots/features-tracking.png' });
+}
+console.log('Orders page');
+await go('#/orders', 3000);
+const opts = await page.evaluate(() => [...document.querySelectorAll('select.trk-filter option')].map((o) => o.textContent));
+check(JSON.stringify(opts) === JSON.stringify(['All statuses', ...FLOW]), 'status filter lists the 7 steps', opts);
+check((await page.locator('[data-back]').count()) === (await page.locator('.trk-tbl tbody tr').count()), 'every order has a Back button');
+
+console.log('Admin > Users & roles');
+await go('#/admin', 2500);
+const th = await page.evaluate(() => [...document.querySelectorAll('#view table th')].map((e) => e.textContent));
+check(th[th.length - 1] === 'Actions', 'Users table has an Actions column', th);
+const nUsers = await page.locator('#view table tbody tr').count();
+check(nUsers > 0 && (await page.locator('[data-edit]').count()) === nUsers && (await page.locator('[data-remove]').count()) === nUsers, 'every user has Edit and Remove (' + nUsers + ')');
+check(await page.locator('button:has-text("+ Add user")').count() === 1, '+ Add user is still there');
+await page.click('[data-edit]'); await page.waitForTimeout(500);
+const fields = await page.evaluate(() => [...document.querySelectorAll('.modal [name]')].map((e) => e.name));
+check(['name', 'title', 'role', 'email', 'department'].every((f) => fields.includes(f)), 'Edit popup has Name, Title, Role, Email, Department', fields);
+await page.click('.modal .ft button:has-text("Cancel")'); await page.waitForTimeout(300);
+await page.screenshot({ path: 'live-shots/features-users.png' });
+
+console.log('Catalogue > Vendors');
+await go('#/catalog', 1500); await page.click('button:has-text("Vendors")'); await page.waitForTimeout(800);
+const vth = await page.evaluate(() => [...document.querySelectorAll('.vtbl th')].map((e) => e.textContent));
+check(JSON.stringify(vth) === JSON.stringify(['Vendor', 'Type', 'Import', 'Purchase lines', 'Spend', 'GSTIN / terms']), 'column is Purchase lines', vth);
+const vid = await page.evaluate(() => { const r = [...document.querySelectorAll('.vtbl tr[data-vendor]')].find((x) => parseInt(x.querySelector('.vlink').textContent, 10) > 0); return r && r.dataset.vendor; });
+if (vid) {
+  const want = await page.evaluate((id) => parseInt(document.querySelector(`tr[data-vendor="${id}"] .vlink`).textContent, 10), vid);
+  await page.click(`tr[data-vendor="${vid}"] .vlink`); await page.waitForTimeout(500);
+  const rows = await page.locator(`tr[data-vexp="${vid}"] tbody tr`).count();
+  check(rows === want, 'expanding a vendor lists all its purchase lines (' + rows + ' of ' + want + ')');
+  check(await page.locator(`[data-viewprod="${vid}"]`).count() === 1, 'View Products button is shown');
+  await page.screenshot({ path: 'live-shots/features-vendors.png' });
+} else check(false, 'found a vendor with purchase lines');
+
+console.log('Inventory');
+await go('#/inventory', 1500);
+check(await page.locator('button:has-text("+ Add item")').count() === 1 && await page.locator('#inv-load').count() === 1, '+ Add item and Load demo data buttons are there');
+await page.click('#inv-load'); await page.waitForTimeout(800);
+const kp = await page.evaluate(() => [...document.querySelectorAll('.kpi')].map((k) => k.innerText.replace(/\s+/g, ' ').trim()));
+check(kp.some((k) => /^Stocked items\s*(\d+)/.test(k) && +/^Stocked items\s*(\d+)/.exec(k)[1] >= 12) && kp.some((k) => /^Below minimum\s*([2-9]|\d\d)/.test(k)), 'demo data shows 12 stocked items and items below minimum', kp);
+await page.screenshot({ path: 'live-shots/features-inventory.png' });
+await page.click('#inv-clear'); await page.waitForTimeout(600);
+check(await page.locator('#inv-clear').count() === 0, 'Clear sample data removes them again');
+
+console.log('Appwrite collections the new screens read: ' + JSON.stringify(reads));
+check((reads.users || []).includes(200), 'users collection answers (200)');
+check((reads.orders || []).includes(200), 'orders collection answers (200)');
+if (errors.length) console.log('Page errors: ' + errors.slice(0, 3).join(' | '));
+check(!errors.length, 'no page errors', errors.slice(0, 2));
+await browser.close();
+console.log(bad ? '\nFEATURES: ' + bad + ' check(s) failed.' : '\nFEATURES OK');
+process.exit(bad ? 1 : 0);

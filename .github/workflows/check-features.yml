@@ -1,0 +1,23 @@
+# Opens the live site in Chrome and looks (read-only) at the newest screens: Alerts button in the top bar, 7-step tracking,
+# Edit/Remove users, expandable vendors, Inventory buttons. It does not change any order, person or stock on the server.
+name: Check new screens (live site)
+on:
+  workflow_dispatch:
+env:
+  SITE: https://reude-platform.vercel.app
+jobs:
+  features:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save playwright-core@1.49.1
+      - name: Look at the live site
+        run: node appwrite/check-features.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: features-screenshots
+          path: live-shots

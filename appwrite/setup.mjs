@@ -80,7 +80,7 @@ const str = (key, size, required = false) => ({ type: 'string', key, size, requi
 const num = (key, required = false) => ({ type: 'float', key, required });
 const int = (key, required = false) => ({ type: 'integer', key, required });
 const SCHEMA = {
-  orders: [str('orderId', 64, true), str('customer', 120, true), str('product', 160, true), str('status', 32, true), num('amount', true), str('date', 40, true), str('trackingId', 64, true), str('history', 4000), str('updatedBy', 120)],
+  orders: [str('orderId', 64, true), str('customer', 120, true), str('product', 160, true), str('status', 32, true), num('amount', true), str('date', 40, true), str('trackingId', 64, true), str('history', 4000), str('updatedBy', 120), str('accepted_by_name', 120), str('accepted_by_id', 64), str('accepted_at', 40)],
   tasks: [str('title', 200, true), str('assignedTo', 120), str('status', 32), str('dueDate', 40)],
   inventory: [str('name', 200, true), str('sku', 64), int('stock'), num('price')],
   payments: [str('orderId', 64, true), num('amount'), str('method', 32), str('status', 32)],

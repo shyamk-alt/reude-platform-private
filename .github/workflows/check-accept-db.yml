@@ -1,0 +1,19 @@
+# Writes and clears the "accepted by" columns on a throw-away document in the Appwrite orders collection (no real order is touched).
+name: Check accept columns (Appwrite)
+on:
+  workflow_dispatch:
+env:
+  APPWRITE_ENDPOINT: https://nyc.cloud.appwrite.io/v1
+  APPWRITE_PROJECT_ID: 6b1908540029a7488c26
+  APPWRITE_DATABASE_ID: reude_db
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env:
+      APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node appwrite/check-accept-db.mjs

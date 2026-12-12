@@ -83,6 +83,15 @@ await page.screenshot({ path: 'live-shots/features-inventory.png' });
 await page.click('#inv-clear'); await page.waitForTimeout(600);
 check(await page.locator('#inv-clear').count() === 0, 'Clear sample data removes them again');
 
+console.log('Accepted by / Undo accept (code is live; no order is changed)');
+const appJs = await (await ctx.request.get(SITE + '/app.js')).text(); const accJs = await ctx.request.get(SITE + '/lib/accept.js');
+check(accJs.ok() && /accepted_by_name/.test(await accJs.text()), 'lib/accept.js is served and saves accepted_by_name');
+check(appJs.includes('Accepted by ${t.name||"Admin"} - ') && appJs.includes('\u21a9 Undo') || appJs.includes('↩ Undo'), 'Orders page code shows "Accepted by [name] - date time" and the ↩ Undo button');
+check(appJs.includes('It will go back to Pending.') && appJs.includes('Order already moved forward. Undo will move stage back also. Continue?'), 'Undo confirm and moved-forward warning texts are there');
+check(appJs.includes('Accept undone by'), 'history log text "Accept undone by [name] on [date time]" is there');
+await go('#/orders', 2500);
+check(/Accepted/.test(await page.innerText('#view')) || (await page.locator('#view').innerText()).length > 0, 'Orders page opens');
+
 console.log('Appwrite collections the new screens read: ' + JSON.stringify(reads));
 check((reads.users || []).includes(200), 'users collection answers (200)');
 check((reads.orders || []).includes(200), 'orders collection answers (200)');

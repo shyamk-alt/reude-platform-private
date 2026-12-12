@@ -89,6 +89,9 @@ check(accJs.ok() && /accepted_by_name/.test(await accJs.text()), 'lib/accept.js 
 check(appJs.includes('Accepted by ${t.name||"Admin"} - ') && appJs.includes('\u21a9 Undo') || appJs.includes('↩ Undo'), 'Orders page code shows "Accepted by [name] - date time" and the ↩ Undo button');
 check(appJs.includes('It will go back to Pending.') && appJs.includes('Order already moved forward. Undo will move stage back also. Continue?'), 'Undo confirm and moved-forward warning texts are there');
 check(appJs.includes('Accept undone by'), 'history log text "Accept undone by [name] on [date time]" is there');
+check(appJs.includes('Undo paid for this claim? It will go back to Approved.') && appJs.includes('Undo approve for this claim? It will go back to Pending.'), 'Payments: Undo Approve / Undo Paid confirm texts are there');
+check(appJs.includes('Approved by ${i.approvedByName||"Admin"}') && appJs.includes('Paid by ${i.paidByName||"Admin"}') && appJs.includes('You cannot approve your own claim.'), 'Payments: Approved by / Paid by lines and own-claim block are there');
+check(appJs.includes('Click Load Demo Data to see sample inventory') && appJs.includes('Reset Demo Data') && appJs.includes('Solar Panel 550W') && !appJs.includes('Empty on purpose'), 'Inventory: new empty text, Reset Demo Data button and realistic demo items are there');
 await go('#/orders', 2500);
 check(/Accepted/.test(await page.innerText('#view')) || (await page.locator('#view').innerText()).length > 0, 'Orders page opens');
 

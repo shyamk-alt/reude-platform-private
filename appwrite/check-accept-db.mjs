@@ -22,5 +22,21 @@ try {
 } finally {
   const d = await api('DELETE', `${base}/${ID}`); check(d.ok, 'probe document deleted', d);
 }
+// ---- claims: approved / paid by (throw-away claim) ----
+const cb = `/databases/${DB}/collections/claims/documents`, CID = 'zz_claim_probe';
+await api('DELETE', `${cb}/${CID}`);
+const cc = await api('POST', cb, { documentId: CID, data: { claimNo: CID, amount: 1, status: 'Pending' } });
+check(cc.ok, 'claims: probe document created', cc);
+try {
+  const at = new Date().toISOString(), hist = JSON.stringify([{ at, text: 'Approved by Shyam K on 12 Dec 17:36' }]);
+  const a1 = await api('PATCH', `${cb}/${CID}`, { data: { status: 'Approved', approved_by_name: 'Shyam K', approved_at: at, paid_by_name: '', paid_at: '', history: hist } });
+  check(a1.ok, 'claims: approved_by_name, approved_at, history can be written', a1);
+  const a2 = await api('PATCH', `${cb}/${CID}`, { data: { status: 'Paid', paid_by_name: 'Shyam K', paid_at: at } });
+  const g = await api('GET', `${cb}/${CID}`);
+  check(a2.ok && g.d.paid_by_name === 'Shyam K' && g.d.paid_at === at && g.d.approved_by_name === 'Shyam K' && g.d.history === hist, 'claims: paid_by_name and paid_at read back, approval kept', g.d);
+  const a3 = await api('PATCH', `${cb}/${CID}`, { data: { status: 'Approved', paid_by_name: '', paid_at: '' } });
+  const g3 = await api('GET', `${cb}/${CID}`);
+  check(a3.ok && g3.d.status === 'Approved' && g3.d.paid_by_name === '' && g3.d.approved_by_name === 'Shyam K', 'claims: undo paid goes back to Approved and keeps the approver', g3.d);
+} finally { const d = await api('DELETE', `${cb}/${CID}`); check(d.ok, 'claims: probe document deleted', d); }
 console.log(bad ? `\nACCEPT DB: ${bad} check(s) failed.` : '\nACCEPT DB OK');
 process.exit(bad ? 1 : 0);

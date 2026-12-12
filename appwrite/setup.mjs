@@ -114,6 +114,13 @@ for (const [col, attrs] of Object.entries(SCHEMA)) {
     const c = await api('POST', `/databases/${DB}/collections/${col}/attributes/${type}`, rest);
     if (c.ok) console.log('  created  ' + col + '.' + a.key);
     else if (c.status === 409) console.log('  exists   ' + col + '.' + a.key);
+    else if (c.status === 400 && /maximum number or size of attributes/i.test(text(c))) {
+      // Appwrite checks the row size BEFORE it checks for a duplicate, so a column that is already there answers 400 instead of 409.
+      // Updating it (no change) tells the two cases apart: 200 = it exists, 404 = the row really is full.
+      const u = await api('PATCH', `/databases/${DB}/collections/${col}/attributes/${type}/${a.key}`, { required: !!a.required, default: null });
+      if (u.ok) console.log('  exists   ' + col + '.' + a.key + ' (reused)');
+      else fail(col + '.' + a.key, c);
+    }
     else fail(col + '.' + a.key, c);
   }
 }

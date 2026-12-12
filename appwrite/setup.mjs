@@ -80,7 +80,7 @@ const str = (key, size, required = false) => ({ type: 'string', key, size, requi
 const num = (key, required = false) => ({ type: 'float', key, required });
 const int = (key, required = false) => ({ type: 'integer', key, required });
 const SCHEMA = {
-  orders: [str('orderId', 64, true), str('customer', 120, true), str('product', 160, true), str('status', 32, true), num('amount', true), str('date', 40, true), str('trackingId', 64, true)],
+  orders: [str('orderId', 64, true), str('customer', 120, true), str('product', 160, true), str('status', 32, true), num('amount', true), str('date', 40, true), str('trackingId', 64, true), str('history', 4000), str('updatedBy', 120)],
   tasks: [str('title', 200, true), str('assignedTo', 120), str('status', 32), str('dueDate', 40)],
   inventory: [str('name', 200, true), str('sku', 64), int('stock'), num('price')],
   payments: [str('orderId', 64, true), num('amount'), str('method', 32), str('status', 32)],
@@ -88,14 +88,15 @@ const SCHEMA = {
   claims: [str('claimNo', 32, true), str('claimantId', 64), str('claimant', 120), str('project', 160), num('amount', true), str('date', 40), str('paidBy', 64), str('status', 32, true), str('invoiceFileId', 64), str('invoiceName', 255), str('note', 400), str('paidOn', 40)],
   // Alerts & rules: which notifications each person has already read (one document per user, ids joined by commas).
   notification_reads: [str('userId', 64, true), str('ids', 12000)],
+  users: [str('userId', 64, true), str('name', 120, true), str('title', 160), str('role', 32, true), str('email', 160), str('department', 120), str('status', 16, true)],
 };
 const DEMO = [
-  ['REUDE101', 'Skyline Agro Pvt Ltd', 'DynoX 20 Survey Drone', 'Placed', 185000, '2026-12-01'],
-  ['REUDE102', 'Nova Survey Works', 'Flight Controller Kit', 'Packed', 42500, '2026-11-29'],
-  ['REUDE103', 'Delta Aerial Labs', '6S Battery Pack (x4)', 'Shipped', 96000, '2026-11-27'],
-  ['REUDE104', 'Orbit Farms', 'Propeller Set 30 inch', 'Shipped', 18400, '2026-11-25'],
-  ['REUDE105', 'Vertex Infra', 'Gimbal Camera Module', 'Out for Delivery', 128000, '2026-11-23'],
-  ['REUDE106', 'Kite Logistics', 'Ground Control Station', 'Delivered', 74500, '2026-11-18'],
+  ['REUDE101', 'Skyline Agro Pvt Ltd', 'DynoX 20 Survey Drone', 'placed', 185000, '2026-12-01'],
+  ['REUDE102', 'Nova Survey Works', 'Flight Controller Kit', 'packed', 42500, '2026-11-29'],
+  ['REUDE103', 'Delta Aerial Labs', '6S Battery Pack (x4)', 'shipped', 96000, '2026-11-27'],
+  ['REUDE104', 'Orbit Farms', 'Propeller Set 30 inch', 'shipped', 18400, '2026-11-25'],
+  ['REUDE105', 'Vertex Infra', 'Gimbal Camera Module', 'out_for_delivery', 128000, '2026-11-23'],
+  ['REUDE106', 'Kite Logistics', 'Ground Control Station', 'delivered', 74500, '2026-11-18'],
 ];
 
 // ---- 1. database, collections, columns ---------------------------------------------------------------------

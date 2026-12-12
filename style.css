@@ -370,3 +370,29 @@ body.pub{background:#f1f4f8;font-size:15px}
 .shop-hero h1{font-size:clamp(26px,6vw,40px);line-height:1.12;max-width:620px}.shop-hero p{font-size:16px;color:#cfe0f3;max-width:560px;margin:0}
 .shop-hero .pub-btn{width:auto}
 .shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}.shop-p h3{font-size:18px}
+
+/* Alerts & rules button in the top bar */
+.alerts-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);font-weight:600;font-size:13px;text-decoration:none;white-space:nowrap}
+.alerts-pill:hover{background:var(--blue-soft)}
+.alerts-pill.on{border-color:var(--blue2);background:var(--blue-soft)}
+.alerts-pill .abadge{background:var(--red);color:#fff;font-size:11px;font-weight:700;border-radius:20px;padding:1px 7px;min-width:18px;text-align:center;line-height:1.5}
+.alerts-pill .short{display:none}
+@media(max-width:860px){.alerts-pill .full{display:none}.alerts-pill .short{display:inline}#topright .small.muted{display:none}.alerts-pill{padding:5px 10px}}
+/* Catalogue vendors: expandable rows */
+.vlink{background:none;border:0;padding:0;color:var(--blue2);text-decoration:underline;cursor:pointer;font:inherit;font-weight:600}
+.vtbl tr[aria-expanded="true"]>td{background:var(--blue-soft)}
+.vtbl tr.vexp>td{background:#f8fafc;padding:10px 14px}
+/* Dashboard: order tracking by step */
+.trk-mini{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.trk-mini-c{text-align:center;padding:6px 2px;border:1px solid var(--line2);border-radius:8px}
+.trk-mini-c .v{font-weight:700;font-size:18px}
+@media(max-width:640px){.trk-mini{grid-template-columns:repeat(4,1fr)}}
+/* Phone: menu button, title, Alerts and the Admin pill stay on ONE row; a long title is cut with ... */
+@media(max-width:860px){
+  .top{flex-wrap:nowrap;gap:8px}
+  .top .grow{min-width:0}.top .crumb{display:none}
+  .top h1{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #topright{flex:none;gap:6px;flex-wrap:nowrap}
+  #topright .chip.navy{font-size:11.5px;padding:3px 8px}
+  .alerts-pill{padding:4px 8px;font-size:12.5px;gap:4px}
+}

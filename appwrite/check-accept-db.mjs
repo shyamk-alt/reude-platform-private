@@ -25,9 +25,11 @@ try {
 // ---- claims: approved / paid by (throw-away claim) ----
 const cb = `/databases/${DB}/collections/claims/documents`, CID = 'zz_claim_probe';
 await api('DELETE', `${cb}/${CID}`);
-const cc = await api('POST', cb, { documentId: CID, data: { claimNo: CID, amount: 1, status: 'Pending' } });
+const cc = await api('POST', cb, { documentId: CID, data: { claimNo: CID, amount: 1, status: 'Pending', product: 'Solar Panel 550W', gst_bill: 'no', sample: 'yes' } });
 check(cc.ok, 'claims: probe document created', cc);
 try {
+  const g0 = await api('GET', `${cb}/${CID}`);
+  check(g0.d.product === 'Solar Panel 550W' && g0.d.gst_bill === 'no' && g0.d.sample === 'yes', 'claims: product, gst_bill and sample are saved and read back', g0.d);
   const at = new Date().toISOString(), hist = JSON.stringify([{ at, text: 'Approved by Shyam K on 12 Dec 17:36' }]);
   const a1 = await api('PATCH', `${cb}/${CID}`, { data: { status: 'Approved', approved_by_name: 'Shyam K', approved_at: at, paid_by_name: '', paid_at: '', history: hist } });
   check(a1.ok, 'claims: approved_by_name, approved_at, history can be written', a1);

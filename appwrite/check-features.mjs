@@ -99,6 +99,26 @@ check(/Payments/.test(await page.innerText('#view')) || (await page.locator('#vi
 await go('#/orders', 2500);
 check(/Accepted/.test(await page.innerText('#view')) || (await page.locator('#view').innerText()).length > 0, 'Orders page opens');
 
+console.log('Mobile menu, Approved bills tab, Procurement demo buttons, Inventory loader');
+check(appJs.includes('function rdSideInit(') && appJs.includes('Approved bills') && appJs.includes('function rdProcDemo(') && appJs.includes('Load demo data'), 'new code is served: mobile menu close, Approved bills tab, Procurement demo data');
+check(appJs.includes('Demo data loaded: 6 purchase lines, 3 purchase orders, 2 shipments') && appJs.includes('sample items refreshed'), 'Procurement demo text and the stronger Inventory loader are served');
+await go('#/procurement', 2500);
+check(await page.locator('#proc-demo').count() === 1 && /Load demo data/.test(await page.innerText('#view')), 'Procurement has the Load demo data button next to + New request');
+await go('#/payments', 2500);
+const payTabs = await page.evaluate(() => [...document.querySelectorAll('#view .tabs > *')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
+check(payTabs.length === 3 && /^Reimbursement claims/.test(payTabs[0]) && /^Approved bills/.test(payTabs[1]) && /^GST bills to record/.test(payTabs[2]), 'Payments tabs: Reimbursement claims | Approved bills | GST bills to record', payTabs);
+const mctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+const mp = await mctx.newPage(); const merrs = []; mp.on('pageerror', (e) => merrs.push(String(e)));
+await mp.goto(SITE + '/#/', { waitUntil: 'domcontentloaded' }); await mp.waitForSelector('#app:not(.hide)', { timeout: 30000 }); await mp.waitForTimeout(2500);
+const isOpen = () => mp.evaluate(() => document.getElementById('side').classList.contains('open'));
+await mp.click('#menu'); await mp.waitForTimeout(500);
+check(await isOpen() && await mp.locator('#sideclose').isVisible(), 'phone: menu opens and shows the X close button');
+await mp.screenshot({ path: 'live-shots/phone-menu-open.png' });
+await mp.mouse.click(340, 300); await mp.waitForTimeout(500);
+check(!(await isOpen()), 'phone: tapping the dark area closes the menu');
+await mp.click('#menu'); await mp.waitForTimeout(400); await mp.click('#sideclose'); await mp.waitForTimeout(400);
+check(!(await isOpen()), 'phone: tapping X closes the menu');
+check(!merrs.length, 'phone: no page errors', merrs.slice(0, 2));
 console.log('Appwrite collections the new screens read: ' + JSON.stringify(reads));
 check((reads.users || []).includes(200), 'users collection answers (200)');
 check((reads.orders || []).includes(200), 'orders collection answers (200)');

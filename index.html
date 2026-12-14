@@ -15,11 +15,13 @@
 <div id="boot" style="display:grid;place-items:center;height:100vh;font:15px system-ui;color:#5b6a7a">Loading REUDE platform…</div>
 <div class="app hide" id="app">
   <aside class="side" id="side" aria-label="Main navigation">
+    <button class="side-close" id="sideclose" type="button" aria-label="Close menu">✕</button>
     <div class="brand"><div class="logo">R</div><div><b>REUDE</b><span>Order-to-Delivery</span></div></div>
     <div class="nav navpin" id="navpin"></div>
     <div class="who"><label for="actas">Using the app as</label><select id="actas"></select><div class="small" style="margin-top:6px;color:#8fa4bd" id="actrole"></div></div>
     <nav class="nav" id="nav"></nav>
   </aside>
+  <div class="scrim" id="scrim" aria-hidden="true"></div>
   <div class="main">
     <div id="memwarn" class="banner-mem hide">Browser storage is unavailable here, so changes will be lost when you close this tab. Export a backup from Admin → Data.</div>
     <header class="top"><button class="btn menu-btn" id="menu" aria-label="Open menu">☰</button><div class="grow"><div class="crumb" id="crumb"></div><h1 id="title"></h1></div><div class="row" id="topright"></div></header>

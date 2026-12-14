@@ -1,0 +1,32 @@
+// appwrite/check-inventory-live.mjs - opens the LIVE site in a fresh Chrome, clicks Inventory > "Load demo data" and reports
+// what happens (toast text, Stocked items, /api/state answers, what is saved in the browser). It only touches this throw-away browser.
+import { chromium } from 'playwright-core';
+import { existsSync, mkdirSync } from 'node:fs';
+const SITE = (process.env.SITE || 'https://reude-platform.vercel.app').replace(/\/+$/, '');
+const exe = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
+mkdirSync('live-shots', { recursive: true });
+let bad = 0; const check = (ok, msg, extra) => { console.log((ok ? '  PASS  ' : '  FAIL  ') + msg + (ok || extra === undefined ? '' : '  -> ' + JSON.stringify(extra))); if (!ok) bad++; };
+const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+const page = await ctx.newPage(); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+const st = []; page.on('response', (r) => { if (/\/api\/state/.test(r.url())) st.push(r.request().method() + ' ' + r.status()); });
+const kpi = (l) => page.evaluate((x) => { const k = [...document.querySelectorAll('.kpi')].find((e) => e.innerText.trim().startsWith(x)); return k ? k.innerText.replace(/\s+/g, ' ').trim() : ''; }, l);
+const toasts = () => page.evaluate(() => [...document.querySelectorAll('.toast,.toasts *')].map((e) => e.innerText).filter(Boolean));
+await page.goto(SITE + '/#/inventory', { waitUntil: 'domcontentloaded' }); await page.waitForSelector('#app:not(.hide)', { timeout: 30000 }); await page.waitForTimeout(3500);
+console.log('/api/state answers on load: ' + JSON.stringify(st));
+console.log('Stocked before: ' + await kpi('Stocked items'));
+await page.screenshot({ path: 'live-shots/inv-before.png' });
+await page.click('#inv-load'); await page.waitForTimeout(1200);
+console.log('toasts after click: ' + JSON.stringify(await toasts()));
+console.log('Stocked after 1.2 s: ' + await kpi('Stocked items') + ' | ' + await kpi('Below minimum'));
+await page.screenshot({ path: 'live-shots/inv-after.png' });
+await page.waitForTimeout(9000);
+console.log('Stocked after 10 s (two refresh rounds): ' + await kpi('Stocked items'));
+console.log('/api/state answers so far: ' + JSON.stringify(st));
+await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('#app:not(.hide)'); await page.waitForTimeout(3500);
+console.log('Stocked after reload: ' + await kpi('Stocked items'));
+const ls = await page.evaluate(() => { try { const t = localStorage.getItem('reude-platform-v1') || ''; const s = JSON.parse(t || '{}'); return { bytes: t.length, comps: (s.components || []).length, sample: (s.components || []).filter((c) => c.sample).length, stock: Object.keys(s.stock || {}).length, invCleared: s.settings && s.settings.invCleared }; } catch (e) { return String(e); } });
+console.log('saved in browser: ' + JSON.stringify(ls));
+check(/^Stocked items\s*12/.test(await kpi('Stocked items')), 'Inventory shows 12 stocked items after Load demo data and a reload', await kpi('Stocked items'));
+check(!errors.length, 'no page errors', errors.slice(0, 2));
+await browser.close(); process.exit(bad ? 1 : 0);

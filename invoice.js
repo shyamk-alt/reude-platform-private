@@ -1,4 +1,4 @@
-/* invoice.js - "Invoices (AI)" screen. Standalone: it adds a menu item to the platform and opens a full-screen panel. app.js is not changed.
+/* invoice.js - "Documents" (invoice AI) screen. Standalone: it adds a menu item to the platform and opens a full-screen panel. app.js is not changed.
    Flow: upload -> AI reads the file (server) -> review screen (original left, editable fields right, live checks) -> Confirm / Reject.
    Confirm only updates the matched purchase lines and EMPTY vendor details. It never changes stock. All checks run on the server (/api/invoice). */
 (function () {
@@ -112,7 +112,7 @@
 
   function render() {
     if (!root) return; var me = who(), pn = h('div', { class: 'inv-pn' });
-    pn.appendChild(h('div', { class: 'inv-hd' }, h('h2', null, 'Invoices (AI)'), ai === null ? chip('checking...', 'g') : ai ? chip('AI reading ON') : chip('AI reading OFF', 'r'), h('span', { class: 'sp' }), h('span', { class: 'inv-me' }, 'Using the app as: ' + me.name + ' (' + me.role + ')'), h('button', { class: 'inv-x', onclick: close, 'aria-label': 'Close' }, '✕')));
+    pn.appendChild(h('div', { class: 'inv-hd' }, h('h2', null, 'Documents'), ai === null ? chip('checking...', 'g') : ai ? chip('AI reading ON') : chip('AI reading OFF', 'r'), h('span', { class: 'sp' }), h('span', { class: 'inv-me' }, 'Using the app as: ' + me.name + ' (' + me.role + ')'), h('button', { class: 'inv-x', onclick: close, 'aria-label': 'Close' }, '✕')));
     pn.appendChild(h('div', { class: 'inv-tabs' }, h('button', { class: 'inv-tab' + (tab === 'upload' ? ' on' : ''), onclick: function () { tab = 'upload'; cur = null; render(); } }, 'Upload & review' + (drafts.length ? ' (' + drafts.length + ')' : '')),
       h('button', { class: 'inv-tab' + (tab === 'all' ? ' on' : ''), onclick: function () { tab = 'all'; cur = null; saved = saved || []; render(); loadSaved().then(render); } }, 'All invoices' + (saved && saved.length ? ' (' + saved.length + ')' : ''))));
     body = h('div', { class: 'inv-bd' }); pn.appendChild(body); root.replaceChildren(pn);
@@ -235,7 +235,7 @@
   // ---------- menu item (the platform rebuilds its menu on every page change, so we put ours back)
   function nav() {
     var n = $('#nav'); if (!n || n.querySelector('.inv-navlink')) return;
-    var a = h('a', { href: '#', class: 'inv-navlink', onclick: function (e) { e.preventDefault(); var s = $('#side'); if (s) s.classList.remove('open'); open(); } }, h('span', { class: 'ic' }, '🧾'), 'Invoices (AI)', h('span', { class: 'inv-nav-new' }, 'NEW'));
+    var a = h('a', { href: '#', class: 'inv-navlink', onclick: function (e) { e.preventDefault(); var s = $('#side'); if (s) s.classList.remove('open'); open(); } }, h('span', { class: 'ic' }, '🧾'), 'Documents', h('span', { class: 'inv-nav-new' }, 'NEW'));
     var p = n.querySelector('a[href="#/procurement"]'); if (p && p.nextSibling) n.insertBefore(a, p.nextSibling); else n.appendChild(a);
   }
   window.addEventListener('reude-open-invoices', function () { open(); });

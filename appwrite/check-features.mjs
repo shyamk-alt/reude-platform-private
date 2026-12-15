@@ -59,8 +59,20 @@ check(['name', 'title', 'role', 'email', 'department'].every((f) => fields.inclu
 await page.click('.modal .ft button:has-text("Cancel")'); await page.waitForTimeout(300);
 await page.screenshot({ path: 'live-shots/features-users.png' });
 
-console.log('Catalogue > Vendors');
-await go('#/catalog', 1500); await page.click('button:has-text("Vendors")'); await page.waitForTimeout(800);
+console.log('Sidebar labels');
+await go('#/', 1500);
+const navTxt = await page.evaluate(() => [...document.querySelectorAll('#nav a')].map((a) => ((a.querySelector('.lbl') || a).textContent || '').trim()).filter(Boolean));
+const navOrder = ['Inventory', 'Procurement', 'Vendors', 'Tasks', 'Payments', 'Costing', 'Documents'];
+const navPos = navOrder.map((n) => navTxt.indexOf(n));
+check(navPos.every((x) => x >= 0) && navPos.every((x, i) => i === 0 || x > navPos[i - 1]), 'sidebar order is Inventory, Procurement, Vendors, Tasks, Payments, Costing, Documents', navTxt);
+check(!navTxt.includes('Catalogue') && !navTxt.some((t) => /Invoices/.test(t)), 'no old sidebar labels (Catalogue, Invoices (AI))');
+check((await page.locator('#nav a[href="#/catalog"]').first().innerText()).includes('Procurement') && (await page.locator('#nav a[href="#/procurement"]').first().innerText()).includes('Vendors'), 'routes unchanged: Procurement=#/catalog, Vendors=#/procurement');
+
+console.log('Procurement > Suppliers');
+await go('#/catalog', 1500);
+check((await page.title()).includes('Procurement'), 'browser tab title says Procurement (' + (await page.title()) + ')');
+check(await page.locator('#view .tabs button:has-text("Vendors")').count() === 0 && await page.locator('#view .tabs button:has-text("Suppliers")').count() === 1, 'inner tab is Suppliers, no Vendors tab');
+await page.click('#view .tabs button:has-text("Suppliers")'); await page.waitForTimeout(800);
 const vth = await page.evaluate(() => [...document.querySelectorAll('.vtbl th')].map((e) => e.textContent));
 check(JSON.stringify(vth) === JSON.stringify(['Vendor', 'Type', 'Import', 'Purchase lines', 'Spend', 'GSTIN / terms']), 'column is Purchase lines', vth);
 const vid = await page.evaluate(() => { const r = [...document.querySelectorAll('.vtbl tr[data-vendor]')].find((x) => parseInt(x.querySelector('.vlink').textContent, 10) > 0); return r && r.dataset.vendor; });

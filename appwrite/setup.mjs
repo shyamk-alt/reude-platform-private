@@ -80,7 +80,7 @@ const str = (key, size, required = false) => ({ type: 'string', key, size, requi
 const num = (key, required = false) => ({ type: 'float', key, required });
 const int = (key, required = false) => ({ type: 'integer', key, required });
 const SCHEMA = {
-  orders: [str('orderId', 64, true), str('customer', 120, true), str('product', 160, true), str('status', 32, true), num('amount', true), str('date', 40, true), str('trackingId', 64, true), str('history', 4000), str('updatedBy', 120), str('accepted_by_name', 120), str('accepted_by_id', 64), str('accepted_at', 40)],
+  orders: [str('orderId', 64, true), str('customer', 120, true), str('product', 160, true), str('status', 32, true), num('amount', true), str('date', 40, true), str('trackingId', 64, true), str('history', 4000), str('updatedBy', 120), str('accepted_by_name', 120), str('accepted_by_id', 64), str('accepted_at', 40), str('courier', 60), str('courierId', 80), str('courierLink', 400)],
   tasks: [str('title', 200, true), str('assignedTo', 120), str('status', 32), str('dueDate', 40)],
   inventory: [str('name', 200, true), str('sku', 64), int('stock'), num('price')],
   payments: [str('orderId', 64, true), num('amount'), str('method', 32), str('status', 32)],
@@ -88,6 +88,10 @@ const SCHEMA = {
   claims: [str('claimNo', 32, true), str('claimantId', 64), str('claimant', 120), str('project', 160), num('amount', true), str('date', 40), str('paidBy', 64), str('status', 32, true), str('invoiceFileId', 64), str('invoiceName', 255), str('note', 400), str('paidOn', 40), str('approved_by_name', 120), str('approved_at', 40), str('paid_by_name', 120), str('paid_at', 40), str('history', 4000), str('product', 160), str('gst_bill', 8), str('sample', 4)],
   // Alerts & rules: which notifications each person has already read (one document per user, ids joined by commas).
   notification_reads: [str('userId', 64, true), str('ids', 12000)],
+  // Support tickets (Support page): typed by hand, or imported from Gmail by api/gmail.js (document id gmail_<messageId> so an import is never doubled).
+  tickets: [str('ticketNo', 32, true), str('customerName', 120), str('email', 160), str('phone', 40), str('orderNo', 64), str('problemType', 64), str('message', 5000), str('date', 40), str('status', 24, true), str('replies', 4800), str('taskId', 40), str('assignee', 64), str('source', 16), str('gmailId', 64), str('createdBy', 64), str('sample', 8)],
+  // Small settings that Admin edits in the app (for example the address that receives the new-order / new-ticket mails).
+  app_settings: [str('key', 64, true), str('value', 400)],
   users: [str('userId', 64, true), str('name', 120, true), str('title', 160), str('role', 32, true), str('email', 160), str('department', 120), str('status', 16, true)],
 };
 const DEMO = [

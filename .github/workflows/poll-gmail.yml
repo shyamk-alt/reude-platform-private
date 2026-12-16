@@ -1,0 +1,17 @@
+# Every 5 minutes: asks the platform to import new customer mail as Support tickets.
+# Does nothing (and is harmless) while Gmail is not connected. The open app also checks by itself every 5 minutes.
+name: Import customer mail every 5 minutes
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+env:
+  SITE: https://reude-platform.vercel.app
+jobs:
+  poll:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Ask the site to check Gmail
+        run: |
+          curl -sS -m 40 -X POST -H 'content-type: application/json' -d '{}' "$SITE/api/gmail?action=poll" || echo "poll skipped"
+          echo

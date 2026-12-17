@@ -85,6 +85,7 @@ await go('#/storage', 1800);
 check((await page.locator('#title').innerText()) === 'Storage & Backups' && !/Only Admin/.test(await page.innerText('#view')), 'Storage & Backups opens by direct link for Admin');
 await go('#/documents', 1500);
 check(/User manuals/.test(await page.innerText('#view')) && /Guides/.test(await page.innerText('#view')), 'Documents page: manuals and guides');
+check(await page.locator('#view input[type=file]').count() === 1 && await page.locator('#doc-upload').count() === 1 && (await page.locator('#doc-cat option').allInnerTexts()).join('|') === 'Other user documents|User manuals|Guides', 'Documents: one upload section at the top (file + category + Upload), none inside the lists');
 await go('#/orders', 2000);
 check(await page.locator('#cust-add').count() === 1 && await page.locator('#ord-new').count() === 1, 'Orders page: + New customer and + New order');
 const gm = await page.evaluate(async () => { try { const r = await fetch('/api/gmail?action=status'); return await r.json(); } catch (e) { return { error: String(e) }; } });

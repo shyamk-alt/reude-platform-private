@@ -86,8 +86,16 @@ check((await page.locator('#title').innerText()) === 'Storage & Backups' && !/On
 await go('#/documents', 1500);
 check(/User manuals/.test(await page.innerText('#view')) && /Guides/.test(await page.innerText('#view')), 'Documents page: manuals and guides');
 check(await page.locator('#view input[type=file]').count() === 1 && await page.locator('#doc-upload').count() === 1 && (await page.locator('#doc-cat option').allInnerTexts()).join('|') === 'Other user documents|User manuals|Guides', 'Documents: one upload section at the top (file + category + Upload), none inside the lists');
+{ const dt = await page.innerText('#view');
+  check(await page.locator('#view .callout.bad').count() <= 1 && (dt.match(/No files yet/g) || []).length <= 3 && !/Upload your first file/.test(dt), 'Documents: at most ONE error box, "No files yet" once per list'); }
+await go('#/payments/delivery', 1800);
+check(/Delivery approvals/.test(await page.innerText('#view')) && await page.locator('#dlv-card').count() === 1, 'Payments: Delivery approvals tab opens from #/payments/delivery (photo + bill thumbnails, Mark Paid)');
 await go('#/orders', 2000);
 check(await page.locator('#cust-add').count() === 1 && await page.locator('#ord-new').count() === 1, 'Orders page: + New customer and + New order');
+{ const first = page.locator('#view tbody tr a[href^="#/orders/ORD-"]').first();
+  if (await first.count()) { await first.click(); await page.waitForTimeout(1500);
+    const flow = await page.locator('#ord-flow').count() ? await page.innerText('#ord-flow') : '';
+    check(await page.locator('#dlv-section, #ord-proof').count() === 1 && /Pending/.test(flow) && /Out for Delivery/.test(flow) && /Delivered \(Proof Uploaded\)/.test(flow) && /Waiting for Payment Approval/.test(flow) && /Paid/.test(flow) && !/Order Received|Dispatched/.test(flow), 'Order page: Delivery Proof section at the bottom + the 5-step status flow'); } }
 const gm = await page.evaluate(async () => { try { const r = await fetch('/api/gmail?action=status'); return await r.json(); } catch (e) { return { error: String(e) }; } });
 check(gm && gm.ok === true && typeof gm.send === 'boolean' && typeof gm.receive === 'boolean' && !JSON.stringify(gm).match(/pass|secret|token/i), 'Gmail endpoint answers and shows no secret (send=' + gm.send + ', receive=' + gm.receive + ')', gm);
 await go('#/admin', 1500);

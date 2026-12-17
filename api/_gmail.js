@@ -27,6 +27,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': 
 function aw() {
   const pick = (a, d) => String(process.env['VITE_' + a] || process.env[a] || d || '').trim();
   const endpoint = pick('APPWRITE_ENDPOINT', 'https://cloud.appwrite.io/v1').replace(/\/+$/, ''), project = pick('APPWRITE_PROJECT_ID', ''), db = pick('APPWRITE_DATABASE_ID', 'reude_db');
+  const bucket = pick('APPWRITE_BUCKET_ID', 'team_files');
   const ok = !!project && !/paste|your project/i.test(project);
   const call = async (method, path, body) => {
     const r = await fetch(endpoint + path, { method, headers: { 'X-Appwrite-Project': project, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(12000) });
@@ -36,7 +37,7 @@ function aw() {
   };
   const q = (o) => encodeURIComponent(JSON.stringify(o));
   return {
-    ok,
+    ok, endpoint, project, bucket,
     list: (col, queries = [{ method: 'limit', values: [500] }]) => call('GET', `/databases/${db}/collections/${col}/documents?` + queries.map((x, i) => `queries[${i}]=${q(x)}`).join('&')).then((j) => j.documents || []),
     get: (col, id) => call('GET', `/databases/${db}/collections/${col}/documents/${encodeURIComponent(id)}`),
     create: (col, id, data) => call('POST', `/databases/${db}/collections/${col}/documents`, { documentId: id, data }),
@@ -50,6 +51,37 @@ async function adminEmail() {
   if (a.ok) { try { const d = await a.get('app_settings', 'admin_email'); if (d && isEmail(d.value)) return { email: d.value.trim(), from: 'settings' }; } catch (e) { /* not set yet or collection missing */ } }
   return isEmail(c.adminEnv) ? { email: c.adminEnv, from: 'env' } : { email: '', from: '' };
 }
+// Delivery proof mail goes to the responsible Admin of that order (looked up in the shared data by user id, never typed by the browser).
+// Falls back to the Settings / ADMIN_EMAIL address.
+async function adminRecipient(adminId) {
+  const id = String(adminId || '');
+  if (/^[A-Za-z0-9_-]{1,40}$/.test(id)) {
+    try {
+      const st = (await require('./_lib.js').readState()).state;
+      const u = st && Array.isArray(st.users) ? st.users.find((x) => x && x.id === id && x.role === 'Admin') : null;
+      if (u && isEmail(u.email)) return { email: String(u.email).trim().toLowerCase(), name: oneLine(u.name, 80), from: 'user' };
+    } catch (e) { /* shared data not readable here - use the default address */ }
+  }
+  const d = await adminEmail(); return { email: d.email, name: '', from: d.from };
+}
+const FILE_ID = /^[A-Za-z0-9._-]{1,36}$/;
+const proofIds = (d) => [['Delivery photo', d && d.photoId, d && d.photoName], ['Payment bill', d && d.billId, d && d.billName]].filter((x) => FILE_ID.test(String(x[1] || '')));
+const proofLink = (id, download) => { const a = aw(); return `${a.endpoint}/storage/buckets/${encodeURIComponent(a.bucket)}/files/${encodeURIComponent(id)}/${download ? 'download' : 'view'}?project=${encodeURIComponent(a.project)}`; };
+// Attaches the two proof files (read from the Appwrite bucket, which allows Any to read). More than ~15 MB in total is sent as links only.
+async function proofAttachments(d, maxBytes = 15 * 1024 * 1024) {
+  const a = aw(); if (!a.ok) return [];
+  const out = []; let total = 0;
+  for (const [label, id, name] of proofIds(d)) {
+    try {
+      const r = await fetch(proofLink(id, true), { headers: { 'X-Appwrite-Project': a.project }, signal: AbortSignal.timeout(15000) });
+      if (!r.ok) continue;
+      const buf = Buffer.from(await r.arrayBuffer()); total += buf.length;
+      if (total > maxBytes) return [];
+      out.push({ filename: safeName(name || (label.replace(/\s+/g, '-').toLowerCase() + '-' + id)), contentType: String(r.headers.get('content-type') || 'application/octet-stream').split(';')[0], content: buf });
+    } catch (e) { warn('Could not attach ' + label + ': ' + e.message); }
+  }
+  return out;
+}
 async function saveAdminEmail(email) {
   const a = aw(); if (!a.ok) throw new Error('Appwrite is not configured on the server.');
   try { await a.update('app_settings', 'admin_email', { key: 'admin_email', value: email }); }
@@ -59,12 +91,18 @@ async function saveAdminEmail(email) {
 // ---------------------------------------------------------------- SMTP (smtp.gmail.com:465, implicit TLS, AUTH LOGIN)
 const hdr = (s) => { const t = oneLine(s, 300); return /^[\x20-\x7e]*$/.test(t) ? t : '=?UTF-8?B?' + Buffer.from(t, 'utf8').toString('base64') + '?='; };
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/(.{76})/g, '$1\r\n');
-function buildMime({ from, to, subject, text, html, replyTo }) {
-  const bd = 'reude_' + crypto.randomBytes(8).toString('hex');
+const b64buf = (buf) => buf.toString('base64').replace(/(.{76})/g, '$1\r\n');
+const safeName = (n) => String(n || 'file').replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 80) || 'file';
+function buildMime({ from, to, subject, text, html, replyTo, attachments }) {
+  const bd = 'reude_' + crypto.randomBytes(8).toString('hex'), mx = 'reudem_' + crypto.randomBytes(8).toString('hex');
+  const files = (attachments || []).filter((a) => a && Buffer.isBuffer(a.content));
   const h = [`From: ${hdr('REUDE Platform')} <${from}>`, `To: <${oneLine(to)}>`, replyTo ? `Reply-To: <${oneLine(replyTo)}>` : null, `Subject: ${hdr(subject)}`, `Date: ${new Date().toUTCString()}`,
-    `Message-ID: <${crypto.randomBytes(12).toString('hex')}@reude.platform>`, 'MIME-Version: 1.0', `Content-Type: multipart/alternative; boundary="${bd}"`].filter(Boolean);
+    `Message-ID: <${crypto.randomBytes(12).toString('hex')}@reude.platform>`, 'MIME-Version: 1.0', files.length ? `Content-Type: multipart/mixed; boundary="${mx}"` : `Content-Type: multipart/alternative; boundary="${bd}"`].filter(Boolean);
   const part = (type, body) => `--${bd}\r\nContent-Type: ${type}; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64(body)}\r\n`;
-  return h.join('\r\n') + '\r\n\r\n' + part('text/plain', text) + (html ? part('text/html', html) : '') + `--${bd}--\r\n`;
+  const alt = part('text/plain', text) + (html ? part('text/html', html) : '') + `--${bd}--\r\n`;
+  if (!files.length) return h.join('\r\n') + '\r\n\r\n' + alt;
+  const att = files.map((a) => { const n = safeName(a.filename); return `--${mx}\r\nContent-Type: ${oneLine(a.contentType, 80) || 'application/octet-stream'}; name="${n}"\r\nContent-Disposition: attachment; filename="${n}"\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64buf(a.content)}\r\n`; }).join('');
+  return h.join('\r\n') + '\r\n\r\n' + `--${mx}\r\nContent-Type: multipart/alternative; boundary="${bd}"\r\n\r\n` + alt + att + `--${mx}--\r\n`;
 }
 function smtpSend(opts) {
   const c = cfg();
@@ -118,6 +156,17 @@ function templateFor(event, d, origin) {
     const no = oneLine(d.orderNo, 40), link = `${origin}/#/orders/${encodeURIComponent(no)}`;
     const rows = [['Order', no], ['Customer', oneLine(d.customer)], ['Product', oneLine(d.product)], ['Quantity', oneLine(d.qty, 12)], ['Amount', 'Rs. ' + Number(d.amount || 0).toLocaleString('en-IN')], ['Payment status', oneLine(d.payStatus, 30)], ['Delivery date', oneLine(d.deliveryDate, 30)]];
     return { subject: `New Order Received - Order #${no}`, text: txt(rows, link), html: wrap('New Order Received', rows, link, 'Open the order') };
+  }
+  if (event === 'delivery_completed') {
+    const no = oneLine(d.orderNo, 40), product = oneLine(d.product, 120), link = `${origin}/#/payments/delivery`;
+    const rows = [['Product', product], ['Customer', oneLine(d.customer)], ['Order ID', no], ['Delivery date', oneLine(d.deliveredAt, 40)], ['Amount', d.amount ? 'Rs. ' + Number(d.amount).toLocaleString('en-IN') : 'not set'], ['Delivered by', oneLine(d.by, 80) || '-'], ['Status', 'Waiting for Payment Approval']];
+    const files = proofIds(d).map(([label, id]) => [label, proofLink(id, false)]);
+    const a = (href, label) => `<a href="${esc(href)}" style="color:#15803d;font-weight:700">${esc(label)}</a>`;
+    const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px"><p style="font-size:18px;font-weight:700;color:#14532d;margin:0 0 12px">Delivery Completed</p><table cellpadding="0" cellspacing="0">${rows.map(([k, v]) => tr(k, v)).join('')}</table>`
+      + (files.length ? `<p style="margin:14px 0 0;color:#111827">${files.map(([l, u]) => a(u, 'Open ' + l.toLowerCase())).join(' &nbsp;·&nbsp; ')}<br><span style="color:#6b7280;font-size:12px">The same files are attached to this mail.</span></p>` : '')
+      + `<p style="margin:18px 0 0"><a href="${esc(link)}" style="background:#15803d;color:#fff;text-decoration:none;font-weight:700;padding:11px 22px;border-radius:8px;display:inline-block">View Payment Page</a></p><p style="color:#6b7280;font-size:12px;margin-top:18px">Check the proof, then press Mark Paid on the Payments page. Sent automatically by the REUDE platform.</p></div>`;
+    const text = rows.map(([k, v]) => `${k}: ${v}`).join('\n') + '\n' + files.map(([l, u]) => `${l}: ${u}`).join('\n') + '\n\nView Payment Page: ' + link + '\n';
+    return { subject: `Delivery Completed - Order # ${no} - ${product}`, text, html };
   }
   if (event === 'new_ticket') {
     const no = oneLine(d.ticketNo, 40), link = `${origin}/#/support${no ? '/' + encodeURIComponent(no) : ''}`;
@@ -219,4 +268,4 @@ let _origin = '';
 const originOf = () => _origin || env('PUBLIC_URL') || 'https://reude-platform.vercel.app';
 const setOrigin = (o) => { _origin = o; };
 
-module.exports = { cfg, canSend, canOAuth, canReceive, warn, isEmail, clean, oneLine, esc, aw, adminEmail, saveAdminEmail, sendMail, templateFor, importMail, accessToken, setOrigin, originOf, classify, findOrder, parseFrom, tokenUrl };
+module.exports = { adminRecipient, proofAttachments, cfg, canSend, canOAuth, canReceive, warn, isEmail, clean, oneLine, esc, aw, adminEmail, saveAdminEmail, sendMail, templateFor, importMail, accessToken, setOrigin, originOf, classify, findOrder, parseFrom, tokenUrl };

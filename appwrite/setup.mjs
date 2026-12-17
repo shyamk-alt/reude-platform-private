@@ -136,6 +136,15 @@ await ensureOne('bucket ' + BUCKET, `/storage/buckets/${BUCKET}`, '/storage/buck
   bucketId: BUCKET, name: 'Team files', permissions: ANY, fileSecurity: false, enabled: true,
   maximumFileSize: 10 * 1024 * 1024, allowedFileExtensions: ['jpg', 'jpeg', 'png', 'pdf', 'doc', 'docx', 'xlsx', 'csv'],
 });
+// Also fix the settings of a bucket that already existed: Any can create/read/update/delete, File security off
+// (delivery photos and payment bills are read by the browser and attached to e-mails by the server without a login).
+{
+  const u = await api('PUT', `/storage/buckets/${BUCKET}`, {
+    name: 'Team files', permissions: ANY, fileSecurity: false, enabled: true,
+    maximumFileSize: 10 * 1024 * 1024, allowedFileExtensions: ['jpg', 'jpeg', 'png', 'pdf', 'doc', 'docx', 'xlsx', 'csv'],
+  });
+  console.log(u.ok ? '  ok       bucket permissions: Any create/read/update/delete, File security off' : '  note     could not change the bucket settings (' + u.status + ' ' + String((u.data && u.data.message) || '') + ')');
+}
 
 // ---- 3. wait for the columns, then add the 6 demo orders that are missing ----------------------------------
 // Columns are created in the background; documents can only be added once they are all "available".

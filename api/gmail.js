@@ -1,7 +1,7 @@
 'use strict';
 // One endpoint for everything Gmail:  /api/gmail?action=...
 //   status   GET   what is connected (never returns a secret)
-//   notify   POST  { event: 'order_received' | 'new_ticket', data }  -> mail to Admin/CEO
+//   notify   POST  { event: 'order_received' | 'new_ticket' | 'delivery_completed', data }  -> mail to Admin/CEO (delivery_completed: to the order's Admin, photo + bill attached)
 //   poll     POST  import unread customer mail as Support tickets (the open app calls it every 5 minutes, and so does the GitHub schedule)
 //   reply    POST  { to, subject, text }  -> mail to a customer who has a ticket
 //   settings POST  { adminEmail }  -> saves the address that receives the notification mails
@@ -58,10 +58,12 @@ module.exports = async (req, res) => {
       const t = G.templateFor(String(b.event || ''), b.data && typeof b.data === 'object' ? b.data : {}, originOf(req));
       if (!t) return L.send(res, 400, { error: 'Unknown event' });
       if (!G.canSend(c)) { G.warn('GMAIL_USER / GMAIL_APP_PASSWORD are not set - notification mail skipped (the Dashboard bell still works).'); return L.send(res, 200, { ok: true, sent: false, reason: 'Gmail sending is not configured' }); }
-      const adm = await G.adminEmail();
+      const delivery = b.event === 'delivery_completed', data = b.data && typeof b.data === 'object' ? b.data : {};
+      const adm = delivery ? await G.adminRecipient(data.adminId) : await G.adminEmail();
       if (!adm.email) { G.warn('ADMIN_EMAIL is not set (and no address is saved in Settings) - notification mail skipped.'); return L.send(res, 200, { ok: true, sent: false, reason: 'No Admin e-mail address is set (Settings page or ADMIN_EMAIL)' }); }
-      const out = await G.sendMail({ to: adm.email, ...t });
-      return L.send(res, 200, { ok: true, ...out });
+      const attachments = delivery ? await G.proofAttachments(data) : [];
+      const out = await G.sendMail({ to: adm.email, ...t, ...(attachments.length ? { attachments } : {}) });
+      return L.send(res, 200, { ok: true, ...out, to: adm.email, attached: attachments.length });
     }
 
     if (action === 'reply') {

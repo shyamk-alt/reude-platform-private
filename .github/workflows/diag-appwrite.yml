@@ -1,0 +1,11 @@
+name: Diagnose Appwrite reads (temporary)
+on: workflow_dispatch
+jobs:
+  diag:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          for c in users orders claims tickets app_settings; do
+            echo "== $c"; curl -g -sS -m 25 -D - -H 'X-Appwrite-Project: 6b1908540029a7488c26' -H 'Origin: https://reude-platform.vercel.app' "https://nyc.cloud.appwrite.io/v1/databases/reude_db/collections/$c/documents?queries[0]=%7B%22method%22%3A%22limit%22%2C%22values%22%3A%5B1%5D%7D" | head -c 700; echo
+          done
+          echo "== project ping"; curl -sS -m 20 -D - -H 'X-Appwrite-Project: 6b1908540029a7488c26' https://nyc.cloud.appwrite.io/v1/health/version | head -c 500

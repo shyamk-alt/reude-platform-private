@@ -152,7 +152,7 @@ await go('#/procurement', 2500);
 check(await page.locator('#proc-demo').count() === 1 && /Load demo data/.test(await page.innerText('#view')), 'Procurement has the Load demo data button next to + New request');
 await go('#/payments', 2500);
 const payTabs = await page.evaluate(() => [...document.querySelectorAll('#view .tabs > *')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
-check(payTabs.length === 3 && /^Reimbursement claims/.test(payTabs[0]) && /^Approved bills/.test(payTabs[1]) && /^GST bills to record/.test(payTabs[2]), 'Payments tabs: Reimbursement claims | Approved bills | GST bills to record', payTabs);
+check(payTabs.length === 4 && /^Delivery approvals/.test(payTabs[0]) && /^Reimbursement claims/.test(payTabs[1]) && /^Approved bills/.test(payTabs[2]) && /^GST bills to record/.test(payTabs[3]), 'Payments tabs: Delivery approvals | Reimbursement claims | Approved bills | GST bills to record', payTabs);
 const mctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 const mp = await mctx.newPage(); const merrs = []; mp.on('pageerror', (e) => merrs.push(String(e)));
 await mp.goto(SITE + '/#/', { waitUntil: 'domcontentloaded' }); await mp.waitForSelector('#app:not(.hide)', { timeout: 30000 }); await mp.waitForTimeout(2500);

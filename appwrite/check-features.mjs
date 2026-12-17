@@ -22,7 +22,7 @@ console.log('Top bar and sidebar');
 check(await page.locator('#topright .alerts-pill').isVisible(), 'Alerts & rules button is in the top bar');
 check(!/Alerts & rules/.test(await page.innerText('#side')), 'sidebar has no Alerts & rules');
 const team = await page.evaluate(() => { const s = [...document.querySelectorAll('#nav .sec')].find((e) => e.textContent === 'TEAM'); const o = []; let n = s && s.nextElementSibling; while (n && !n.classList.contains('sec')) { o.push(n.innerText.replace(/\s+/g, ' ').trim()); n = n.nextElementSibling; } return o; });
-check(team.length === 2 && /Storage & Backups/.test(team[0]) && /Previous projects/.test(team[1]), 'TEAM shows Storage & Backups and Previous projects only', team);
+check(team.length === 3 && /Storage & Backups/.test(team[0]) && /Previous projects/.test(team[1]) && /Support/.test(team[2]), 'TEAM shows Storage & Backups, Previous projects and Support', team);
 check(/Order tracking/.test(await page.innerText('#view')), 'Dashboard has the Order tracking card');
 await page.screenshot({ path: 'live-shots/features-dashboard.png' });
 

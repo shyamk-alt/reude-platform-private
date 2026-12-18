@@ -92,10 +92,13 @@ await go('#/payments/delivery', 1800);
 check(/Delivery approvals/.test(await page.innerText('#view')) && await page.locator('#dlv-card').count() === 1, 'Payments: Delivery approvals tab opens from #/payments/delivery (photo + bill thumbnails, Mark Paid)');
 await go('#/orders', 2000);
 check(await page.locator('#cust-add').count() === 1 && await page.locator('#ord-new').count() === 1, 'Orders page: + New customer and + New order');
-{ const first = page.locator('#view tbody tr a[href^="#/orders/ORD-"]').first();
+{ const first = page.locator('#view tbody tr a[href^="#/orders/"]').first();
   if (await first.count()) { await first.click(); await page.waitForTimeout(1500);
     const flow = await page.locator('#ord-flow').count() ? await page.innerText('#ord-flow') : '';
-    check(await page.locator('#dlv-section, #ord-proof').count() === 1 && /Pending/.test(flow) && /Out for Delivery/.test(flow) && /Delivered \(Proof Uploaded\)/.test(flow) && /Waiting for Payment Approval/.test(flow) && /Paid/.test(flow) && !/Order Received|Dispatched/.test(flow), 'Order page: Delivery Proof section at the bottom + the 5-step status flow'); } }
+    check(await page.locator('#dlv-section, #ord-proof').count() === 1 && /Pending/.test(flow) && /Out for Delivery/.test(flow) && /Delivered \(Proof Uploaded\)/.test(flow) && /Waiting for Payment Approval/.test(flow) && /Paid/.test(flow) && !/Order Received|Dispatched/.test(flow), 'Order page: Delivery Proof section at the bottom + the 5-step status flow', { url: page.url(), flow });
+    check(await page.evaluate(() => { const v = document.querySelector('#view'); const c = v && v.lastElementChild; const h = c && c.querySelector('h3, .card-title, .ct, h2'); return !!c && /Delivery Proof/.test(c.innerText) && !!(c.querySelector('#dlv-photo, #ord-proof, #dlv-section')); }), 'Order page: Delivery Proof is the LAST card on the page');
+    await page.evaluate(() => { const e = document.querySelector('#dlv-section, #ord-proof'); e && e.scrollIntoView(); }); await page.waitForTimeout(400); await page.screenshot({ path: 'live-shots/features-order-delivery-proof.png' }); }
+  else check(false, 'Orders list has an order link to open'); }
 const gm = await page.evaluate(async () => { try { const r = await fetch('/api/gmail?action=status'); return await r.json(); } catch (e) { return { error: String(e) }; } });
 check(gm && gm.ok === true && typeof gm.send === 'boolean' && typeof gm.receive === 'boolean' && !JSON.stringify(gm).match(/pass|secret|token/i), 'Gmail endpoint answers and shows no secret (send=' + gm.send + ', receive=' + gm.receive + ')', gm);
 await go('#/admin', 1500);

@@ -90,6 +90,7 @@ check(await page.locator('#view input[type=file]').count() === 1 && await page.l
   check(await page.locator('#view .callout.bad').count() <= 1 && (dt.match(/No files yet/g) || []).length <= 3 && !/Upload your first file/.test(dt), 'Documents: at most ONE error box, "No files yet" once per list'); }
 await go('#/payments/delivery', 1800);
 check(/Delivery approvals/.test(await page.innerText('#view')) && await page.locator('#dlv-card').count() === 1, 'Payments: Delivery approvals tab opens from #/payments/delivery (photo + bill thumbnails, Mark Paid)');
+check(await page.locator('#dlv-demo, #dlv-demo-clear').count() === 1, 'Payments: Delivery approvals has the Load demo data button (Admin)');
 await go('#/orders', 2000);
 check(await page.locator('#cust-add').count() === 1 && await page.locator('#ord-new').count() === 1, 'Orders page: + New customer and + New order');
 { const first = page.locator('#view tbody tr a[href^="#/orders/"]').first();

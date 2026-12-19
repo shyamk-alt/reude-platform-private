@@ -92,6 +92,7 @@ await go('#/payments/delivery', 1800);
 check(/Delivery approvals/.test(await page.innerText('#view')) && await page.locator('#dlv-card').count() === 1, 'Payments: Delivery approvals tab opens from #/payments/delivery (photo + bill thumbnails, Mark Paid)');
 check(await page.locator('#dlv-demo, #dlv-demo-clear').count() === 1, 'Payments: Delivery approvals has the Load demo data button (Admin)');
 await go('#/payments', 1800);
+{ const vt = page.locator('#view .tabs >> text=Vendor payments').first(); if (await vt.count()) { await vt.click(); await page.waitForTimeout(800); } }
 check(await page.locator('#vp-tab').count() === 1 && /Vendor payments/.test(await page.innerText('#view')) && /Total paid/.test(await page.innerText('#view')) && /Total pending/.test(await page.innerText('#view')), 'Payments: Vendor payments tab (outgoing) with Total paid / Total pending');
 check(await page.locator('#vp-new').count() === 1 && await page.locator('#vp-demo, #vp-demo-clear').count() === 1, 'Payments: + New request and Load demo data buttons');
 await go('#/procurement', 1800);
@@ -119,7 +120,7 @@ check((await page.title()).includes('Procurement'), 'browser tab title says Proc
 check(await page.locator('#view .tabs button:has-text("Vendors")').count() === 0 && await page.locator('#view .tabs button:has-text("Suppliers")').count() === 1, 'inner tab is Suppliers, no Vendors tab');
 await page.click('#view .tabs button:has-text("Suppliers")'); await page.waitForTimeout(800);
 const vth = await page.evaluate(() => [...document.querySelectorAll('.vtbl th')].map((e) => e.textContent));
-check(JSON.stringify(vth) === JSON.stringify(['Vendor', 'Type', 'Import', 'Purchase lines', 'Spend', 'GSTIN / terms']), 'column is Purchase lines', vth);
+check(JSON.stringify(vth) === JSON.stringify(['Vendor', 'Type', 'Department', 'Import', 'Purchase lines', 'Spend', 'GSTIN / terms']), 'columns include Department and Purchase lines', vth);
 const vid = await page.evaluate(() => { const r = [...document.querySelectorAll('.vtbl tr[data-vendor]')].find((x) => parseInt(x.querySelector('.vlink').textContent, 10) > 0); return r && r.dataset.vendor; });
 if (vid) {
   const want = await page.evaluate((id) => parseInt(document.querySelector(`tr[data-vendor="${id}"] .vlink`).textContent, 10), vid);
@@ -163,7 +164,7 @@ await go('#/procurement', 2500);
 check(await page.locator('#proc-demo').count() === 1 && /Load demo data/.test(await page.innerText('#view')), 'Procurement has the Load demo data button next to + New request');
 await go('#/payments', 2500);
 const payTabs = await page.evaluate(() => [...document.querySelectorAll('#view .tabs > *')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
-check(payTabs.length === 4 && /^Delivery approvals/.test(payTabs[0]) && /^Reimbursement claims/.test(payTabs[1]) && /^Approved bills/.test(payTabs[2]) && /^GST bills to record/.test(payTabs[3]), 'Payments tabs: Delivery approvals | Reimbursement claims | Approved bills | GST bills to record', payTabs);
+check(payTabs.length === 5 && /^Vendor payments/.test(payTabs[0]) && /^Delivery approvals/.test(payTabs[1]) && /^Reimbursement claims/.test(payTabs[2]) && /^Approved bills/.test(payTabs[3]) && /^GST bills to record/.test(payTabs[4]), 'Payments tabs: Vendor payments | Delivery approvals | Reimbursement claims | Approved bills | GST bills to record', payTabs);
 const mctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 const mp = await mctx.newPage(); const merrs = []; mp.on('pageerror', (e) => merrs.push(String(e)));
 await mp.goto(SITE + '/#/', { waitUntil: 'domcontentloaded' }); await mp.waitForSelector('#app:not(.hide)', { timeout: 30000 }); await mp.waitForTimeout(2500);

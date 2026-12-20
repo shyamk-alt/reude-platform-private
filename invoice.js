@@ -22,7 +22,7 @@
   // ---------- shared data (vendors, purchase lines, components) from the shared workspace
   var ctx = { vendors: [], lines: [], comps: {}, users: [] }, auto = null, ai = null, drafts = [], cur = null, tab = 'upload', saved = [], root = null, body = null, busy = false;
   function who() {
-    var id = null; try { id = localStorage.getItem('reude-acting-user'); } catch (e) { /* ignore */ }
+    var id = null; try { var dev = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname); id = dev ? localStorage.getItem('reude-acting-user') : sessionStorage.getItem('reude-preview-user'); } catch (e) { /* ignore */ }
     var u = ctx.users.find(function (x) { return x.id === id; }) || { name: 'Admin', role: 'Admin' }; return { name: u.name, role: u.role };
   }
   function loadCtx() {

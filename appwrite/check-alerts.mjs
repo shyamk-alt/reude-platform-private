@@ -27,7 +27,7 @@ async function device(label, keys) {
   page.on('response', (r) => { if (/\/collections\/notification_reads/.test(r.url())) calls.push(label + ' ' + r.request().method() + ' ' + r.status()); });
   const boot = async () => { await page.waitForSelector('#app:not(.hide)', { timeout: 30000 }); await page.waitForTimeout(3000); };
   const badge = async () => { const el = page.locator('#topright .alerts-pill .abadge'); return (await el.count()) ? parseInt((await el.first().innerText()).replace(/\D/g, ''), 10) : 0; };
-  const asTest = async () => { await page.selectOption('#actas', 'u-check'); await page.waitForTimeout(1500); };
+  const asTest = async () => { await page.evaluate(() => sessionStorage.setItem('reude-preview-user', 'u-check')); await page.reload({ waitUntil: 'domcontentloaded' }); await boot(); };
   await page.goto(SITE + '/#/', { waitUntil: 'domcontentloaded' }); await boot();
   await page.reload({ waitUntil: 'domcontentloaded' }); await boot(); // second load: the first load stored the workspace, now the 5 test alerts are added
   await asTest();

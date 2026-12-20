@@ -85,7 +85,7 @@ await go('#/storage', 1800);
 check((await page.locator('#title').innerText()) === 'Storage & Backups' && !/Only Admin/.test(await page.innerText('#view')), 'Storage & Backups opens by direct link for Admin');
 await go('#/documents', 1500);
 check(/Manual/.test(await page.innerText('#view')) && /Guides/.test(await page.innerText('#view')) && /Other Documents/.test(await page.innerText('#view')), 'Documents page: Manual, Guides, Other Documents');
-check(await page.locator('#doc-acc').count() === 1 && await page.locator('#mail-bar').count() === 0 && await page.locator('#actas').isVisible() === false && /Signed in as/.test(await page.innerText('#side')), 'Documents: Who-can-see-it shown; the "switch to" bar and the user switcher are hidden on the live site');
+check(await page.locator('#doc-acc').count() === 1 && await page.locator('#mail-bar').count() === 0 && await page.locator('#actas').isVisible() === true, 'Documents: Who-can-see-it shown; the "switch to" bar is hidden; the Using-the-app-as switcher is back');
 check(await page.locator('#view input[type=file]').count() === 1 && await page.locator('#doc-upload').count() === 1 && (await page.locator('#doc-cat option').allInnerTexts()).join('|') === 'Manual|Guides|Other Documents', 'Documents: one upload section at the top (file + category + Upload), none inside the lists');
 { const dt = await page.innerText('#view');
   check(await page.locator('#view .callout.bad').count() <= 1 && (dt.match(/No files yet/g) || []).length <= 3 && !/Upload your first file/.test(dt), 'Documents: at most ONE error box, "No files yet" once per list'); }

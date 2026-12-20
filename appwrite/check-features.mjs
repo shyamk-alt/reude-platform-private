@@ -84,8 +84,9 @@ check(await page.locator('#inv-new').count() === 1 && /Sales invoices/.test(awai
 await go('#/storage', 1800);
 check((await page.locator('#title').innerText()) === 'Storage & Backups' && !/Only Admin/.test(await page.innerText('#view')), 'Storage & Backups opens by direct link for Admin');
 await go('#/documents', 1500);
-check(/User manuals/.test(await page.innerText('#view')) && /Guides/.test(await page.innerText('#view')), 'Documents page: manuals and guides');
-check(await page.locator('#view input[type=file]').count() === 1 && await page.locator('#doc-upload').count() === 1 && (await page.locator('#doc-cat option').allInnerTexts()).join('|') === 'Other user documents|User manuals|Guides', 'Documents: one upload section at the top (file + category + Upload), none inside the lists');
+check(/Manual/.test(await page.innerText('#view')) && /Guides/.test(await page.innerText('#view')) && /Other Documents/.test(await page.innerText('#view')), 'Documents page: Manual, Guides, Other Documents');
+check(await page.locator('#doc-acc').count() === 1 && await page.locator('#mail-bar').count() === 1, 'Documents: Who-can-see-it choice and Mail ID bar are shown');
+check(await page.locator('#view input[type=file]').count() === 1 && await page.locator('#doc-upload').count() === 1 && (await page.locator('#doc-cat option').allInnerTexts()).join('|') === 'Manual|Guides|Other Documents', 'Documents: one upload section at the top (file + category + Upload), none inside the lists');
 { const dt = await page.innerText('#view');
   check(await page.locator('#view .callout.bad').count() <= 1 && (dt.match(/No files yet/g) || []).length <= 3 && !/Upload your first file/.test(dt), 'Documents: at most ONE error box, "No files yet" once per list'); }
 await go('#/payments/delivery', 1800);
@@ -116,6 +117,7 @@ check(/Gmail & admin alerts/.test(await page.innerText('#view')) && await page.l
 
 console.log('Procurement > Suppliers');
 await go('#/catalog', 1500);
+check(await page.locator('#po-view').count() === 1 && /Part orders/.test(await page.innerText('#view .tabs')), 'Procurement opens on Part orders (Component, Vendor, Price, Status)');
 check((await page.title()).includes('Procurement'), 'browser tab title says Procurement (' + (await page.title()) + ')');
 check(await page.locator('#view .tabs button:has-text("Vendors")').count() === 0 && await page.locator('#view .tabs button:has-text("Suppliers")').count() === 1, 'inner tab is Suppliers, no Vendors tab');
 await page.click('#view .tabs button:has-text("Suppliers")'); await page.waitForTimeout(800);
@@ -159,7 +161,7 @@ check(/Accepted/.test(await page.innerText('#view')) || (await page.locator('#vi
 
 console.log('Mobile menu, Approved bills tab, Procurement demo buttons, Inventory loader');
 check(appJs.includes('function rdSideInit(') && appJs.includes('Approved bills') && appJs.includes('function rdProcDemo(') && appJs.includes('Load demo data'), 'new code is served: mobile menu close, Approved bills tab, Procurement demo data');
-check(appJs.includes('Demo data loaded: 6 purchase lines, 3 purchase orders, 2 shipments') && appJs.includes('sample items refreshed'), 'Procurement demo text and the stronger Inventory loader are served');
+check(appJs.includes('Demo data loaded: 7 purchase lines, 3 purchase orders, 2 shipments') && appJs.includes('sample items refreshed'), 'Procurement demo text and the stronger Inventory loader are served');
 await go('#/procurement', 2500);
 check(await page.locator('#proc-demo').count() === 1 && /Load demo data/.test(await page.innerText('#view')), 'Procurement has the Load demo data button next to + New request');
 await go('#/payments', 2500);

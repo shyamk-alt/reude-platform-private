@@ -58,7 +58,13 @@ module.exports = async (req, res) => {
       const t = G.templateFor(String(b.event || ''), b.data && typeof b.data === 'object' ? b.data : {}, originOf(req));
       if (!t) return L.send(res, 400, { error: 'Unknown event' });
       if (!G.canSend(c)) { G.warn('GMAIL_USER / GMAIL_APP_PASSWORD are not set - notification mail skipped (the Dashboard bell still works).'); return L.send(res, 200, { ok: true, sent: false, reason: 'Gmail sending is not configured' }); }
-      const delivery = b.event === 'delivery_completed', data = b.data && typeof b.data === 'object' ? b.data : {};
+      const delivery = b.event === 'delivery_completed', task = b.event === 'task_assigned', data = b.data && typeof b.data === 'object' ? b.data : {};
+      if (task) {
+        const who = await G.userRecipient(data.userId);
+        if (!who.email) return L.send(res, 200, { ok: true, sent: false, reason: 'This team member has no e-mail address saved (Admin > Users & roles)' });
+        const outT = await G.sendMail({ to: who.email, ...t });
+        return L.send(res, 200, { ok: true, ...outT, to: who.email });
+      }
       const adm = delivery ? await G.adminRecipient(data.adminId) : await G.adminEmail();
       if (!adm.email) { G.warn('ADMIN_EMAIL is not set (and no address is saved in Settings) - notification mail skipped.'); return L.send(res, 200, { ok: true, sent: false, reason: 'No Admin e-mail address is set (Settings page or ADMIN_EMAIL)' }); }
       const attachments = delivery ? await G.proofAttachments(data) : [];

@@ -64,6 +64,17 @@ async function adminRecipient(adminId) {
   }
   const d = await adminEmail(); return { email: d.email, name: '', from: d.from };
 }
+// Any registered team member by id (used for task e-mails). The address always comes from the saved user list, never from the request.
+async function userRecipient(userId) {
+  const id = String(userId || '');
+  if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) return { email: '', name: '' };
+  try {
+    const st = (await require('./_lib.js').readState()).state;
+    const u = st && Array.isArray(st.users) ? st.users.find((x) => x && x.id === id) : null;
+    if (u && isEmail(u.email)) return { email: String(u.email).trim().toLowerCase(), name: oneLine(u.name, 80) };
+  } catch (e) { /* shared data not readable here */ }
+  return { email: '', name: '' };
+}
 const FILE_ID = /^[A-Za-z0-9._-]{1,36}$/;
 const proofIds = (d) => [['Delivery photo', d && d.photoId, d && d.photoName], ['Payment bill', d && d.billId, d && d.billName]].filter((x) => FILE_ID.test(String(x[1] || '')));
 const proofLink = (id, download) => { const a = aw(); return `${a.endpoint}/storage/buckets/${encodeURIComponent(a.bucket)}/files/${encodeURIComponent(id)}/${download ? 'download' : 'view'}?project=${encodeURIComponent(a.project)}`; };
@@ -168,6 +179,11 @@ function templateFor(event, d, origin) {
     const text = rows.map(([k, v]) => `${k}: ${v}`).join('\n') + '\n' + files.map(([l, u]) => `${l}: ${u}`).join('\n') + '\n\nView Payment Page: ' + link + '\n';
     return { subject: `Delivery Completed - Order # ${no} - ${product}`, text, html };
   }
+  if (event === 'task_assigned') {
+    const no = oneLine(d.orderNo, 40), link = `${origin}/#/tasks`;
+    const rows = [['Task', oneLine(d.taskTitle, 160)], ['Order', no || '-'], ['Customer', oneLine(d.customer) || '-'], ['Product', oneLine(d.product) || '-'], ['Assigned to', oneLine(d.assignee, 80) || '-'], ['Due', oneLine(d.due, 30) || 'as soon as possible']];
+    return { subject: `New Task Assigned - ${oneLine(d.taskTitle, 100)}${no ? ' - Order ' + no : ''}`, text: txt(rows, link), html: wrap('New Task Assigned', rows, link, 'Open my tasks') };
+  }
   if (event === 'new_ticket') {
     const no = oneLine(d.ticketNo, 40), link = `${origin}/#/support${no ? '/' + encodeURIComponent(no) : ''}`;
     const rows = [['Ticket', no], ['Customer', oneLine(d.customerName) || '-'], ['Email', oneLine(d.email, 160) || '-'], ['Phone', oneLine(d.phone, 40) || '-'], ['Order number', oneLine(d.orderNo, 64) || '-'], ['Problem type', oneLine(d.problemType, 64)], ['Message', clean(d.message, 5000)]];
@@ -268,4 +284,4 @@ let _origin = '';
 const originOf = () => _origin || env('PUBLIC_URL') || 'https://reude-platform.vercel.app';
 const setOrigin = (o) => { _origin = o; };
 
-module.exports = { adminRecipient, proofAttachments, cfg, canSend, canOAuth, canReceive, warn, isEmail, clean, oneLine, esc, aw, adminEmail, saveAdminEmail, sendMail, templateFor, importMail, accessToken, setOrigin, originOf, classify, findOrder, parseFrom, tokenUrl };
+module.exports = { userRecipient, adminRecipient, proofAttachments, cfg, canSend, canOAuth, canReceive, warn, isEmail, clean, oneLine, esc, aw, adminEmail, saveAdminEmail, sendMail, templateFor, importMail, accessToken, setOrigin, originOf, classify, findOrder, parseFrom, tokenUrl };

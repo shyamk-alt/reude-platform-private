@@ -414,3 +414,8 @@ body.pub{background:#f1f4f8;font-size:15px}
 #vp-card th,#vp-card td{padding-left:10px;padding-right:10px}
 #vp-card td:last-child .row{flex-direction:column;align-items:flex-start;gap:6px}
 #vp-card td.title{min-width:190px}
+/* Payments: Customer Order Payment History tab (separate button at the far right of the tabs row) */
+.cust-tab{margin-left:auto;margin-bottom:16px;border:1px solid #bcd3f5;background:#eaf2ff;color:#1d4ed8;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center}
+.cust-tab:hover{background:#dbe9ff}
+.cust-tab.on{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.cust-tab .chip{background:#fff;color:#1d4ed8;border:0}

@@ -167,6 +167,12 @@ check(await page.locator('#proc-demo').count() === 1 && /Load demo data/.test(aw
 await go('#/payments', 2500);
 const payTabs = await page.evaluate(() => [...document.querySelectorAll('#view .tabs > *')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
 check(payTabs.length === 5 && /^Vendor payments/.test(payTabs[0]) && /^Delivery approvals/.test(payTabs[1]) && /^Reimbursement claims/.test(payTabs[2]) && /^Approved bills/.test(payTabs[3]) && /^GST bills to record/.test(payTabs[4]), 'Payments tabs: Vendor payments | Delivery approvals | Reimbursement claims | Approved bills | GST bills to record', payTabs);
+check(await page.locator('#tab-customer').count() === 1 && /Customer Order Payment History/.test(await page.innerText('#tab-customer')), 'Payments: Customer Order Payment History tab sits at the right of GST bills to record');
+await page.locator('#tab-customer').click(); await page.waitForTimeout(800);
+{ const cv = await page.innerText('#cp-view').catch(() => ''); check(await page.locator('#cp-view').count() === 1 && /Total Received from Customers/.test(cv) && /Total Pending from Customers/.test(cv) && /Total Overdue/.test(cv) && /Total Orders Paid/.test(cv) && await page.locator('#cp-f-cust, #cp-f-ord, #cp-f-st').count() === 3 && await page.locator('#cp-new').count() === 1 && !/VP-/.test(cv), 'Payments: Customer tab shows customer cards, 3 filters and + Record Customer Payment, with no vendor (VP-) payments'); }
+{ const ccols = await page.evaluate(() => [...document.querySelectorAll('#cp-card th')].map((t) => t.textContent.trim().toUpperCase())); check(ccols.join('|') === 'ORDER ID|CUSTOMER NAME|ORDER ITEM|ORDER AMOUNT|PAID AMOUNT|PENDING AMOUNT|PAYMENT STATUS|PAYMENT DATE / MODE', 'Payments: Customer tab columns', ccols); }
+await page.locator('#view .tabs button').first().click(); await page.waitForTimeout(600);
+check(await page.locator('#cp-view').count() === 0 && await page.locator('#vp-tab').count() === 1, 'Payments: Vendor payments tab shows no customer payments');
 const mctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 const mp = await mctx.newPage(); const merrs = []; mp.on('pageerror', (e) => merrs.push(String(e)));
 await mp.goto(SITE + '/#/', { waitUntil: 'domcontentloaded' }); await mp.waitForSelector('#app:not(.hide)', { timeout: 30000 }); await mp.waitForTimeout(2500);

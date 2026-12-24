@@ -45,7 +45,7 @@ console.log('Orders page');
 await go('#/orders', 3000);
 const opts = await page.evaluate(() => [...document.querySelectorAll('select.trk-filter option')].map((o) => o.textContent));
 check(JSON.stringify(opts) === JSON.stringify(['All statuses', ...FLOW]), 'status filter lists the 7 steps', opts);
-check((await page.locator('[data-back]').count()) === (await page.locator('.trk-tbl tbody tr').count()), 'every order has a Back button');
+check((await page.locator('[data-back]').count()) === 0 && !/Update Status \/ Scan/.test(await page.innerText('#view')), 'Admin is view only on Orders: no Back and no Update Status / Scan buttons');
 
 console.log('Admin > Users & roles');
 await go('#/admin', 2500);
@@ -66,13 +66,13 @@ const navTxt = await page.evaluate(() => [...document.querySelectorAll('#nav a')
 const navOrder = ['Dashboard', 'Orders', 'Live tracking', 'Inventory', 'Procurement', 'Suppliers', 'Tasks', 'Payments', 'Documents', 'Order History', 'Support'];
 const navPos = navOrder.map((n) => navTxt.indexOf(n));
 check(navPos.every((x) => x >= 0) && navPos.every((x, i) => i === 0 || x > navPos[i - 1]), 'sidebar order is ' + navOrder.join(', ') + ' (Costing only for CEO/Finance)', navTxt);
-check(!navTxt.includes('Costing'), 'Costing is hidden from the sidebar for a user who is not CEO/Finance');
+check(navTxt.includes('Costing'), 'Costing is shown in the sidebar for Admin (view only)');
 check(!navTxt.includes('Catalogue') && !navTxt.some((t) => /Invoices \(AI\)/.test(t)), 'no old sidebar labels (Catalogue, Invoices (AI))');
 check((await page.locator('#nav a[href="#/catalog"]').first().innerText()).includes('Procurement') && (await page.locator('#nav a[href="#/procurement"]').first().innerText()).includes('Suppliers'), 'routes unchanged: Procurement=#/catalog, sidebar Suppliers=#/procurement');
 
 console.log('Sir meeting changes: Costing lock, Inventory tabs, Support, Invoices, Documents, Orders, Gmail');
 await go('#/costing', 1500);
-check(/visible only to the Finance team and the CEO/.test(await page.innerText('#view')), 'Costing URL is blocked for a normal user');
+check(!/visible only to/.test(await page.innerText('#view')) && await page.locator('#view select, #view input').count() > 0, 'Costing opens for Admin (information only)');
 await go('#/inventory', 1500);
 const invTabs = await page.evaluate(() => [...document.querySelectorAll('#view .tabs > *')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
 check(['Product', 'Parts', 'Tools'].every((t) => invTabs.some((x) => x.startsWith(t))), 'Inventory has Product | Parts | Tools tabs', invTabs);
@@ -91,17 +91,17 @@ check(await page.locator('#view input[type=file]').count() === 1 && await page.l
   check(await page.locator('#view .callout.bad').count() <= 1 && (dt.match(/No files yet/g) || []).length <= 3 && !/Upload your first file/.test(dt), 'Documents: at most ONE error box, "No files yet" once per list'); }
 await go('#/payments/delivery', 1800);
 check(/Delivery approvals/.test(await page.innerText('#view')) && await page.locator('#dlv-card').count() === 1, 'Payments: Delivery approvals tab opens from #/payments/delivery (photo + bill thumbnails, Mark Paid)');
-check(await page.locator('#dlv-demo, #dlv-demo-clear').count() === 1, 'Payments: Delivery approvals has the Load demo data button (Admin)');
+check(await page.locator('#dlv-demo, #dlv-demo-clear, [data-mark-paid]').count() === 0, 'Payments: Delivery approvals is view only for Admin (no Load demo data, no Mark Paid)');
 await go('#/payments', 1800);
 { const vt = page.locator('#view .tabs >> text=Vendor payments').first(); if (await vt.count()) { await vt.click(); await page.waitForTimeout(800); } }
 check(await page.locator('#vp-tab').count() === 1 && /Vendor payments/.test(await page.innerText('#view')) && /Total paid/.test(await page.innerText('#view')) && /Total pending/.test(await page.innerText('#view')), 'Payments: Vendor payments tab (outgoing) with Total paid / Total pending');
-check(await page.locator('#vp-new').count() === 1 && await page.locator('#vp-demo, #vp-demo-clear').count() === 1, 'Payments: + New request and Load demo data buttons');
+check(await page.locator('#vp-new').count() === 0 && await page.locator('#vp-demo, #vp-demo-clear').count() === 0 && await page.locator('[data-act=approve], [data-act=reject]').count() === 0, 'Payments: Admin has no + New request, no demo buttons and no Approve / Reject');
 await go('#/procurement', 1800);
 check(await page.locator('#dept-bar').count() === 1 && /Mechanical/.test(await page.innerText('#dept-bar')) && /Electronics/.test(await page.innerText('#dept-bar')) && /Software/.test(await page.innerText('#dept-bar')), 'Vendors: department bar Mechanical | Electronics | Software');
 await go('#/history', 1500);
 check(page.url().endsWith('#/order-history') && await page.locator('#oh-search').count() === 1, 'Order History: #/history redirects to #/order-history and has the Order ID search');
 await go('#/orders', 2000);
-check(await page.locator('#cust-add').count() === 1 && await page.locator('#ord-new').count() === 1, 'Orders page: + New customer and + New order');
+check(await page.locator('#cust-add').count() === 0 && await page.locator('#ord-new').count() === 0, 'Orders page: + New customer and + New order are hidden for Admin (view only)');
 { const first = page.locator('#view tbody tr a[href^="#/orders/"]').first();
   if (await first.count()) { await first.click(); await page.waitForTimeout(1500);
     const flow = await page.locator('#ord-flow').count() ? await page.innerText('#ord-flow') : '';
@@ -135,13 +135,13 @@ if (vid) {
 
 console.log('Inventory');
 await go('#/inventory', 1500);
-check(await page.locator('button:has-text("+ Add item")').count() === 1 && await page.locator('#inv-load').count() === 1, '+ Add item and Load demo data buttons are there');
-await page.click('#inv-load'); await page.waitForTimeout(800);
-const kp = await page.evaluate(() => [...document.querySelectorAll('.kpi')].map((k) => k.innerText.replace(/\s+/g, ' ').trim()));
-check(kp.some((k) => /^Stocked items\s*(\d+)/.test(k) && +/^Stocked items\s*(\d+)/.exec(k)[1] >= 12) && kp.some((k) => /^Below minimum\s*([2-9]|\d\d)/.test(k)), 'demo data shows 12 stocked items and items below minimum', kp);
+check(await page.locator('button:has-text("+ Add item"), button:has-text("+ Add product"), #inv-load, #pkg-load').count() === 0, 'Inventory: Admin is view only (no + Add item, no + Add product, no Load demo data)');
+
+
+
 await page.screenshot({ path: 'live-shots/features-inventory.png' });
-await page.click('#inv-clear'); await page.waitForTimeout(600);
-check(await page.locator('#inv-clear').count() === 0, 'Clear sample data removes them again');
+
+
 
 console.log('Accepted by / Undo accept (code is live; no order is changed)');
 const appJs = await (await ctx.request.get(SITE + '/app.js')).text(); const accJs = await ctx.request.get(SITE + '/lib/accept.js');
@@ -163,7 +163,7 @@ console.log('Mobile menu, Approved bills tab, Procurement demo buttons, Inventor
 check(appJs.includes('function rdSideInit(') && appJs.includes('Approved bills') && appJs.includes('function rdProcDemo(') && appJs.includes('Load demo data'), 'new code is served: mobile menu close, Approved bills tab, Procurement demo data');
 check(appJs.includes('Demo data loaded: 7 purchase lines, 3 purchase orders, 2 shipments') && appJs.includes('sample items refreshed'), 'Procurement demo text and the stronger Inventory loader are served');
 await go('#/procurement', 2500);
-check(await page.locator('#proc-demo').count() === 1 && /Load demo data/.test(await page.innerText('#view')), 'Procurement has the Load demo data button next to + New request');
+check(await page.locator('#proc-demo').count() === 0 && !/\+ New request/.test(await page.innerText('#view')), 'Suppliers: Admin has no Load demo data and no + New request (view only)');
 await go('#/payments', 2500);
 const payTabs = await page.evaluate(() => [...document.querySelectorAll('#view .tabs > *')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
 check(payTabs.length === 5 && /^Vendor payments/.test(payTabs[0]) && /^Delivery approvals/.test(payTabs[1]) && /^Reimbursement claims/.test(payTabs[2]) && /^Approved bills/.test(payTabs[3]) && /^GST bills to record/.test(payTabs[4]), 'Payments tabs: Vendor payments | Delivery approvals | Reimbursement claims | Approved bills | GST bills to record', payTabs);
@@ -173,6 +173,27 @@ await page.locator('#tab-customer').click(); await page.waitForTimeout(800);
 { const ccols = await page.evaluate(() => [...document.querySelectorAll('#cp-card th')].map((t) => t.textContent.trim().toUpperCase())); const cempty = /No customer orders yet/.test(await page.innerText('#cp-card').catch(() => '')); check(cempty || ccols.join('|') === 'ORDER ID|CUSTOMER NAME|ORDER ITEM|ORDER AMOUNT|PAID AMOUNT|PENDING AMOUNT|PAYMENT STATUS|PAYMENT DATE / MODE', 'Payments: Customer tab columns (or empty message when there are no orders yet)', ccols); }
 await page.locator('#view .tabs button').first().click(); await page.waitForTimeout(600);
 check(await page.locator('#cp-view').count() === 0 && await page.locator('#vp-tab').count() === 1, 'Payments: Vendor payments tab shows no customer payments');
+console.log('Role permissions (Kandan.procurement and Finance Management)');
+const asUser = async (id, h = '#/') => { await page.evaluate((u) => localStorage.setItem('reude-acting-user', u), id); await page.goto(SITE + '/' + h, { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('#app:not(.hide)', { timeout: 30000 }); await page.waitForTimeout(2500); };
+const navNow = () => page.evaluate(() => [...document.querySelectorAll('#nav a .lbl')].map((e) => e.textContent));
+await asUser('u-kandan');
+{ const n = await navNow(); check(!n.includes('Payments') && !n.includes('Documents') && n.includes('Procurement') && n.includes('Tasks'), 'Kandan: Payments and Documents are not in the menu', n); }
+await go('#/payments', 1200); check(/visible only to Admin/.test(await page.innerText('#view')) && await page.locator('#vp-tab').count() === 0, 'Kandan: #/payments is blocked');
+await go('#/documents', 1200); check(/not available for your role/.test(await page.innerText('#view')) && await page.locator('#doc-upload').count() === 0, 'Kandan: #/documents is blocked');
+await go('#/orders', 2500); check(!/Update Status \/ Scan/.test(await page.innerText('#view')) && await page.locator('a:has-text("Track")').count() === 0, 'Kandan: Orders has no Update Status / Scan and no Track');
+await go('#/', 1500); check(/Requests to quote/.test(await page.innerText('#view')) && !/Order tracking|Tasks by status/.test(await page.innerText('#view')), 'Kandan: Dashboard shows procurement information only');
+await asUser('u-finance');
+{ const n = await navNow(); check(n.includes('Payments') && n.includes('Costing') && n.includes('Documents'), 'Finance: Payments, Costing and Documents are in the menu', n); }
+await go('#/', 1500); check(/Vendor payments made/.test(await page.innerText('#view')) && !/Order tracking|Tasks by status|Unassigned tasks/.test(await page.innerText('#view')), 'Finance: Dashboard shows payment and finance information only');
+await go('#/orders', 2500); check(await page.locator('#ord-new, #cust-add').count() === 0 && !/Update Status \/ Scan/.test(await page.innerText('#view')), 'Finance: Orders is view only (no New order, New customer, Update Status / Scan)');
+await go('#/tasks', 2000); check(!/\+ New task/.test(await page.innerText('#view')) && await page.locator('#view .tcard select').count() === 0, 'Finance: Tasks is view only (no + New task, no Block / In Review menu)');
+await go('#/catalog', 2000); check(!/Order a part|New component/.test(await page.innerText('#view')), 'Finance: Procurement has no Order a part and no New component');
+await go('#/documents', 1500); check(await page.locator('#doc-upload').count() === 1, 'Finance: Documents has the Upload a Document form');
+await go('#/payments', 1800); check(await page.locator('#tab-customer').count() === 1, 'Finance: Payments page still opens');
+await asUser('u-delivery');
+{ const n = await navNow(); check(!n.includes('Payments'), 'Delivery: Payments is not in the menu', n); }
+await go('#/payments', 1200); check(/visible only to Admin/.test(await page.innerText('#view')), 'Delivery: #/payments is blocked');
+await asUser('u-admin');
 const mctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 const mp = await mctx.newPage(); const merrs = []; mp.on('pageerror', (e) => merrs.push(String(e)));
 await mp.goto(SITE + '/#/', { waitUntil: 'domcontentloaded' }); await mp.waitForSelector('#app:not(.hide)', { timeout: 30000 }); await mp.waitForTimeout(2500);
